@@ -15,7 +15,8 @@ type Grant = { permission: Permission; scope?: Scope };
 /** `selfOnlyWhen`: an actor with only the self scope of `permission` sees the item only when this flag is set. */
 type Rule = Omit<NavItem, "badge"> & { permission?: Permission; scope?: Scope; anyOf?: Grant[]; requiresEmployee?: boolean; selfOnlyWhen?: "hasOwnLoans" };
 
-const SECTIONS: { title: string; app?: NavApp; items: Rule[] }[] = [
+/** `hiddenForRoles`: role keys that never see this section in the menu. */
+const SECTIONS: { title: string; app?: NavApp; hiddenForRoles?: string[]; items: Rule[] }[] = [
   {
     title: "Overview",
     items: [
@@ -25,6 +26,7 @@ const SECTIONS: { title: string; app?: NavApp; items: Rule[] }[] = [
   },
   {
     title: "People",
+    hiddenForRoles: ["FINANCE"],
     items: [
       { href: "/employees", label: "Employees", icon: "employees", permission: "employee.read", scope: "team" },
       { href: "/attendance", label: "Attendance", icon: "attendance", permission: "attendance.read", scope: "team" },
@@ -70,7 +72,7 @@ const SECTIONS: { title: string; app?: NavApp; items: Rule[] }[] = [
 ];
 
 export function navigationFor(actor: Actor, badges: Record<string, number> = {}, flags: { hasOwnLoans?: boolean } = {}): NavSection[] {
-  return SECTIONS.map((section) => ({
+  return SECTIONS.filter((section) => !section.hiddenForRoles?.includes(actor.roleKey)).map((section) => ({
     title: section.title,
     app: section.app ?? "hcm",
     items: section.items
