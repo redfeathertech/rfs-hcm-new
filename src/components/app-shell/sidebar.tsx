@@ -122,7 +122,7 @@ export function Brand({ companyShortName, logoUrl }: { companyShortName: string;
     <Link href="/dashboard" className="flex h-16 items-center gap-3 border-b border-sidebar-border px-6">
       {logoUrl ? (
         // eslint-disable-next-line @next/next/no-img-element -- small uploaded logo served by our own API
-        <img src={logoUrl} alt="" className="size-8 shrink-0 object-contain" />
+        <img src={logoUrl} alt="" className="size-9 shrink-0 rounded-full bg-white object-cover ring-1 ring-sidebar-border" />
       ) : (
         <span aria-hidden className="size-3 shrink-0 rounded-full bg-sidebar-primary" />
       )}
