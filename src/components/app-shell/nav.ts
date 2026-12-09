@@ -19,6 +19,7 @@ type Rule = Omit<NavItem, "badge"> & { permission?: Permission; scope?: Scope; a
 const SECTIONS: { title: string; app?: NavApp; hiddenForRoles?: string[]; items: Rule[] }[] = [
   {
     title: "Overview",
+    hiddenForRoles: ["FINANCE"],
     items: [
       { href: "/dashboard", label: "Dashboard", icon: "dashboard" },
       { href: "/me", label: "My profile", icon: "profile", requiresEmployee: true },

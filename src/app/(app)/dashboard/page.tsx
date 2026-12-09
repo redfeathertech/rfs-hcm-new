@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import {
   Briefcase, Cake, CalendarX, Clock, FileClock, Fingerprint, PartyPopper, UserCheck, UserMinus, UserPlus, Users, Wallet,
 } from "lucide-react";
@@ -24,6 +25,8 @@ type Search = { view?: string; employee?: string; period?: string };
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<Search> }) {
   const actor = await requireActor();
+  // Finance has no dashboard in its menu: it starts on Sales.
+  if (actor.roleKey === "FINANCE") redirect("/sales");
   const sp = await searchParams;
   const canSeeHr = can(actor, "employee.read", "team");
   // Admin accounts without an employee record land on the HR overview; everyone else on their ESS dashboard.
