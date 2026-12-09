@@ -45,6 +45,10 @@ export function SidebarNav({ sections, onNavigate }: { sections: NavSection[]; o
   const pathname = usePathname();
   const app = appOf(pathname);
   const hasSales = sections.some((s) => s.app === "sales");
+  // Each app tab opens the first page this user has in that app (Finance has no Dashboard, so HCM opens Payroll).
+  const firstHref = (a: string, fallback: string) => sections.find((s) => s.app === a)?.items[0]?.href ?? fallback;
+  const hcmHref = firstHref("hcm", "/dashboard");
+  const salesHref = firstHref("sales", "/sales");
   sections = sections.filter((s) => s.app === app);
   const matches = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
   // The most specific item wins: /attendance/requests highlights "Attendance requests", not "Attendance".
@@ -53,7 +57,7 @@ export function SidebarNav({ sections, onNavigate }: { sections: NavSection[]; o
     <nav className="flex flex-col gap-6 px-3 py-4" aria-label="Main">
       {hasSales && (
         <div className="grid grid-cols-2 gap-1 rounded-lg bg-sidebar-accent p-1" role="tablist" aria-label="App">
-          {([["hcm", "HCM", "/dashboard"], ["sales", "Sales", "/sales"]] as const).map(([key, label, href]) => (
+          {([["hcm", "HCM", hcmHref], ["sales", "Sales", salesHref]] as const).map(([key, label, href]) => (
             <Link key={key} href={href} onClick={onNavigate} role="tab" aria-selected={app === key}
               className={cn("rounded-md px-3 py-1.5 text-center text-sm font-semibold transition-colors", app === key ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-sm" : "text-sidebar-foreground/70 hover:text-sidebar-foreground")}>
               {label}
