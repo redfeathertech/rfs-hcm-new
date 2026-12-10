@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { can, requirePagePermission } from "@/server/auth/session";
 import { invoiceSalespeople, listClients } from "@/server/services/invoices";
 import { formatMoney } from "@/core/sales/tracking";
@@ -13,14 +14,19 @@ export const metadata = { title: "Clients" };
 
 /** Client payment totals count sales records from this date on. */
 const SALES_FROM = "2026-08-01";
+const PAGE_SIZE = 11;
 
-export default async function ClientsPage({ searchParams }: { searchParams: Promise<{ q?: string; archived?: string }> }) {
+export default async function ClientsPage({ searchParams }: { searchParams: Promise<{ q?: string; archived?: string; page?: string }> }) {
   const actor = await requirePagePermission("client.read", "self");
   const canManage = can(actor, "client.manage", "self");
   const sp = await searchParams;
   const q = sp.q?.trim().slice(0, 80) || undefined;
   const archived = sp.archived === "1";
   const [clients, people, sales] = await Promise.all([listClients(actor, { q, archived }), canManage ? invoiceSalespeople() : [], salesByClient(actor, SALES_FROM)]);
+  const pages = Math.max(1, Math.ceil(clients.length / PAGE_SIZE));
+  const page = Math.min(pages, Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1));
+  const pageClients = clients.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const pageHref = (n: number) => `/clients?${new URLSearchParams({ ...(q ? { q } : {}), ...(archived ? { archived: "1" } : {}), page: String(n) })}`;
   const usd = (n: number) => (n ? formatMoney(n, "USD") : "—");
 
   return (
@@ -55,7 +61,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
               </TableRow>
             </TableHeader>
             <TableBody>
-              {clients.map((c) => (
+              {pageClients.map((c) => (
                 <TableRow key={c.id}>
                   <TableCell>
                     <Link href={`/clients/${c.id}`} className="font-medium hover:underline">{c.name}</Link>
@@ -84,6 +90,25 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
               ))}
             </TableBody>
           </Table>
+          {pages > 1 && (
+            <div className="flex items-center justify-between gap-2 border-t px-4 py-3 text-sm">
+              <span className="text-muted-foreground">
+                Showing {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, clients.length)} of {clients.length} · Page {page} of {pages}
+              </span>
+              <div className="flex gap-2">
+                {page > 1 ? (
+                  <Button asChild variant="outline" size="sm"><Link href={pageHref(page - 1)}><ChevronLeft className="size-4" /> Previous</Link></Button>
+                ) : (
+                  <Button variant="outline" size="sm" disabled><ChevronLeft className="size-4" /> Previous</Button>
+                )}
+                {page < pages ? (
+                  <Button asChild variant="outline" size="sm"><Link href={pageHref(page + 1)}>Next <ChevronRight className="size-4" /></Link></Button>
+                ) : (
+                  <Button variant="outline" size="sm" disabled>Next <ChevronRight className="size-4" /></Button>
+                )}
+              </div>
+            </div>
+          )}
         </Card>
       )}
     </>
