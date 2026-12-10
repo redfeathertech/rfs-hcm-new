@@ -51,13 +51,20 @@ if [ "$(norm < prisma/schema.prisma)" != "$(printf '%s\n' "$LIVE_SCHEMA" | norm)
 fi
 
 echo "==> Uploading"
-# The shared host drops connections under load: build the archive once and retry the upload.
+# The shared host drops long transfers under load: send the archive in small parts, each retried.
 tar -C "$STAGE" -czf "$STAGE/upload.tgz" nodejs
-for try in 1 2 3; do
-  "${SSH[@]}" "set -e; cd $DEPLOY_DIR; rm -rf versions/.incoming-$SHA; mkdir -p versions/.incoming-$SHA; tar -xzf - -C versions/.incoming-$SHA" < "$STAGE/upload.tgz" && break
-  [ "$try" = 3 ] && { echo "Upload failed 3 times."; exit 1; }
-  echo "Upload failed, retrying ($try/3)"; sleep 10
+mkdir -p "$STAGE/parts" && split -b 4m -d -a 3 "$STAGE/upload.tgz" "$STAGE/parts/p"
+echo "$(du -h "$STAGE/upload.tgz" | cut -f1) in $(ls "$STAGE/parts" | wc -l) parts"
+"${SSH[@]}" "rm -rf $DEPLOY_DIR/versions/.upload-$SHA && mkdir -p $DEPLOY_DIR/versions/.upload-$SHA"
+for f in "$STAGE"/parts/*; do
+  n=$(basename "$f")
+  for try in 1 2 3 4 5; do
+    "${SSH[@]}" "cat > $DEPLOY_DIR/versions/.upload-$SHA/$n" < "$f" && break
+    [ "$try" = 5 ] && { echo "Upload of $n failed 5 times."; exit 1; }
+    echo "  $n failed, retrying ($try/5)"; sleep 5
+  done
 done
+"${SSH[@]}" "set -e; cd $DEPLOY_DIR/versions; rm -rf .incoming-$SHA; mkdir -p .incoming-$SHA; cat .upload-$SHA/p* | tar -xzf - -C .incoming-$SHA; rm -rf .upload-$SHA"
 
 # Migrations run from this PC through an SSH tunnel: the shared host may not execute Prisma's engine binaries.
 echo "==> Applying database migrations (SSH tunnel)"
@@ -110,7 +117,7 @@ for p in \$(pgrep -u "\$(id -u)" -f next-server || true); do
   d=\$(readlink /proc/\$p/cwd || true)
   case "\$d" in "\$APPROOT"*) [ "\$d" != "\$PWD/\$NEW/nodejs" ] && kill "\$p" && echo "stopped old process \$p (\$d)";; esac
 done
-rm -rf versions/.incoming-*
+rm -rf versions/.incoming-* versions/.upload-*
 REMOTE
 
 echo "==> Health check"
