@@ -2,6 +2,7 @@ import Link from "next/link";
 import { can, requirePagePermission } from "@/server/auth/session";
 import { invoiceSalespeople, listClients } from "@/server/services/invoices";
 import { formatMoney } from "@/core/sales/tracking";
+import { salesByClient } from "@/server/services/sales-tracking";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -10,19 +11,23 @@ import { ClientFormDialog } from "../invoices/invoice-client";
 
 export const metadata = { title: "Clients" };
 
+/** Client payment totals count sales records from this date on. */
+const SALES_FROM = "2026-08-01";
+
 export default async function ClientsPage({ searchParams }: { searchParams: Promise<{ q?: string; archived?: string }> }) {
   const actor = await requirePagePermission("client.read", "self");
   const canManage = can(actor, "client.manage", "self");
   const sp = await searchParams;
   const q = sp.q?.trim().slice(0, 80) || undefined;
   const archived = sp.archived === "1";
-  const [clients, people] = await Promise.all([listClients(actor, { q, archived }), canManage ? invoiceSalespeople() : []]);
+  const [clients, people, sales] = await Promise.all([listClients(actor, { q, archived }), canManage ? invoiceSalespeople() : [], salesByClient(actor, SALES_FROM)]);
+  const usd = (n: number) => (n ? formatMoney(n, "USD") : "—");
 
   return (
     <>
       <PageHeader
         title="Clients"
-        description="Who you bill. Each client's billing details, currency and payment terms are used on new invoices."
+        description="Who you bill. Paid, fees and received come from the sales records since 1 Aug 2026 (in USD); still to pay = sales To be confirmed or Ongoing, plus unpaid invoices."
         actions={canManage && <ClientFormDialog people={people} />}
       />
       <form className="mb-4 flex flex-wrap items-center gap-2" role="search">
@@ -43,8 +48,10 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
                 <TableHead className="hidden md:table-cell">Email / phone</TableHead>
                 <TableHead className="hidden sm:table-cell">Currency</TableHead>
                 <TableHead className="hidden lg:table-cell">Salesperson</TableHead>
-                <TableHead className="text-right">Billed</TableHead>
-                <TableHead className="text-right">Outstanding</TableHead>
+                <TableHead className="text-right">Paid</TableHead>
+                <TableHead className="hidden text-right sm:table-cell">Fees cut</TableHead>
+                <TableHead className="text-right">We received</TableHead>
+                <TableHead className="text-right">Still to pay</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -57,8 +64,22 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
                   <TableCell className="hidden text-sm md:table-cell">{c.email ?? "—"}{c.phone && <span className="block text-xs text-muted-foreground">{c.phone}</span>}</TableCell>
                   <TableCell className="hidden sm:table-cell">{c.currency}</TableCell>
                   <TableCell className="hidden lg:table-cell">{c.owner ?? "—"}</TableCell>
-                  <TableCell className="text-right tabular-nums">{c.totals.length ? c.totals.map((t) => <div key={t.currency}>{formatMoney(t.billed, t.currency)}</div>) : "—"}</TableCell>
-                  <TableCell className="text-right tabular-nums">{c.totals.some((t) => t.outstanding > 0) ? c.totals.filter((t) => t.outstanding > 0).map((t) => <div key={t.currency} className="font-medium">{formatMoney(t.outstanding, t.currency)}</div>) : "—"}</TableCell>
+                  {(() => {
+                    const t = sales.get(c.name.trim().toLowerCase());
+                    const invoiceDue = c.totals.filter((x) => x.outstanding > 0);
+                    return (
+                      <>
+                        <TableCell className="text-right tabular-nums">{usd(t?.paidUsd ?? 0)}{t && t.count > 0 && <span className="block text-xs text-muted-foreground">{t.count} payment{t.count === 1 ? "" : "s"}</span>}</TableCell>
+                        <TableCell className="hidden text-right tabular-nums text-muted-foreground sm:table-cell">{t?.feesUsd ? "−" + formatMoney(t.feesUsd, "USD") : "—"}</TableCell>
+                        <TableCell className="text-right font-medium tabular-nums">{usd(t?.receivedUsd ?? 0)}</TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {!t?.dueUsd && invoiceDue.length === 0 && "—"}
+                          {!!t?.dueUsd && <div className="font-medium text-amber-600 dark:text-amber-400">{formatMoney(t.dueUsd, "USD")}</div>}
+                          {invoiceDue.map((x) => <div key={x.currency} className="text-xs">{formatMoney(x.outstanding, x.currency)} invoiced</div>)}
+                        </TableCell>
+                      </>
+                    );
+                  })()}
                 </TableRow>
               ))}
             </TableBody>

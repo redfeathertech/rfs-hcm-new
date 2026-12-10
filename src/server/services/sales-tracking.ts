@@ -525,3 +525,31 @@ export async function salesWorkbook(actor: Actor, from: string, to: string): Pro
 }
 
 export { SALES_DEPARTMENT_LABEL };
+
+export type ClientSalesTotals = { count: number; paidUsd: number; feesUsd: number; receivedUsd: number; dueUsd: number };
+
+/**
+ * Per client (matched by name, case ignored) from the sales records since `from`, valued like the Sales page:
+ * paid = what the client paid, fees = platform / tax / VAT / bank cuts, received = what reached us (Received sales),
+ * due = still to come (To be confirmed + Ongoing).
+ */
+export async function salesByClient(actor: Actor, from: string): Promise<Map<string, ClientSalesTotals>> {
+  const out = new Map<string, ClientSalesTotals>();
+  if (!can(actor, "sales.read", "self")) return out;
+  const rows = await listSales(actor, { from, to: "2999-12-31" });
+  for (const r of rows) {
+    const k = r.client.trim().toLowerCase();
+    const t = out.get(k) ?? { count: 0, paidUsd: 0, feesUsd: 0, receivedUsd: 0, dueUsd: 0 };
+    const fees = r.taxUsd + r.vatUsd + r.feeUsd + r.bankFeeUsd;
+    if (r.status === "RECEIVED") {
+      t.count++;
+      t.paidUsd = round2(t.paidUsd + r.netUsd + fees);
+      t.feesUsd = round2(t.feesUsd + fees);
+      t.receivedUsd = round2(t.receivedUsd + r.netUsd);
+    } else {
+      t.dueUsd = round2(t.dueUsd + r.netUsd);
+    }
+    out.set(k, t);
+  }
+  return out;
+}
