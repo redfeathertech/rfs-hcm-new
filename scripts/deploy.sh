@@ -18,7 +18,7 @@ cd "$(dirname "$0")/.."
 # shellcheck disable=SC1091
 source .env.deploy
 DEPLOY_KEY="${DEPLOY_KEY/#\~/$HOME}"
-SSH=(ssh -i "$DEPLOY_KEY" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 -p "$DEPLOY_PORT" "$DEPLOY_SSH")
+SSH=(ssh -i "$DEPLOY_KEY" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=30 -o ServerAliveCountMax=10 -p "$DEPLOY_PORT" "$DEPLOY_SSH")
 
 if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
   echo "Commit your changes first: the deployed version is named after the commit."; exit 1
@@ -51,7 +51,13 @@ if [ "$(norm < prisma/schema.prisma)" != "$(printf '%s\n' "$LIVE_SCHEMA" | norm)
 fi
 
 echo "==> Uploading"
-tar -C "$STAGE" -czf - nodejs | "${SSH[@]}" "set -e; cd $DEPLOY_DIR; rm -rf versions/.incoming-$SHA; mkdir -p versions/.incoming-$SHA; tar -xzf - -C versions/.incoming-$SHA"
+# The shared host drops connections under load: build the archive once and retry the upload.
+tar -C "$STAGE" -czf "$STAGE/upload.tgz" nodejs
+for try in 1 2 3; do
+  "${SSH[@]}" "set -e; cd $DEPLOY_DIR; rm -rf versions/.incoming-$SHA; mkdir -p versions/.incoming-$SHA; tar -xzf - -C versions/.incoming-$SHA" < "$STAGE/upload.tgz" && break
+  [ "$try" = 3 ] && { echo "Upload failed 3 times."; exit 1; }
+  echo "Upload failed, retrying ($try/3)"; sleep 10
+done
 
 # Migrations run from this PC through an SSH tunnel: the shared host may not execute Prisma's engine binaries.
 echo "==> Applying database migrations (SSH tunnel)"
