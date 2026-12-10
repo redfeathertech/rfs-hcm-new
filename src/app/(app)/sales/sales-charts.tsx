@@ -7,7 +7,7 @@ const usd2 = (v: number) => new Intl.NumberFormat("en-US", { style: "currency", 
 const tooltipStyle = { background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 8, fontSize: 12, color: "var(--popover-foreground)" };
 const axis = { tickLine: false, axisLine: false, fontSize: 11, stroke: "var(--muted-foreground)" } as const;
 
-export const SALES_COLORS = { front: "#F95BB7", freelance: "#00B7FC", pipeline: "var(--chart-5)", received: "var(--chart-1)" };
+export const SALES_COLORS = { front: "#C7077F", freelance: "#00B7FC", pipeline: "var(--chart-5)", received: "var(--chart-1)" };
 
 /** Day-by-day net USD: received per department (stacked) and the pipeline beside it. */
 export function DailyNetChart({ data }: { data: { day: string; front: number; freelance: number; pipeline: number }[] }) {
