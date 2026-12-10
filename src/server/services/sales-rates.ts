@@ -42,3 +42,16 @@ export async function saveRateBoard(actor: Actor, input: { mode: RateMode; gbp: 
   await db.salesRateSetting.upsert({ where: { id: "default" }, create: { id: "default", ...data }, update: data });
   await recordAudit({ actor, action: "sales.rates", entityType: "SalesRateSetting", entityId: "default", after: data });
 }
+
+/** Fixed rates per month ("2026-08" → { USD, GBP, EUR }); a sale in a listed month is valued at its month's rates. */
+export async function monthRates(): Promise<Map<string, Record<SaleCurrency, number>>> {
+  const rows = await db.salesMonthRate.findMany();
+  return new Map(rows.map((r) => [r.month, { USD: 1, GBP: Number(r.gbpRate), EUR: Number(r.eurRate) }]));
+}
+
+/** Rates for a sale dated `date` (YYYY-MM-DD): its month's fixed rates, otherwise the panel's. */
+export async function ratesForDate(date: string): Promise<{ rates: Record<SaleCurrency, number>; fixed: boolean; board: RateBoard }> {
+  const [board, months] = await Promise.all([rateBoard(), monthRates()]);
+  const m = months.get(date.slice(0, 7));
+  return { rates: m ?? board.effective, fixed: !!m, board };
+}

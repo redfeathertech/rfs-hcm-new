@@ -14,7 +14,7 @@ import { formatDate, formatUSD } from "@/lib/format";
 import { todayInPKT, toDateOnlyString } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { DeleteSaleButton, MonthLockButton, SaleFormDialog, type SaleFormOptions } from "./sales-client";
-import { rateBoard } from "@/server/services/sales-rates";
+import { monthRates, rateBoard } from "@/server/services/sales-rates";
 import { RateBoard } from "./rate-board";
 import { DailyNetChart, DepartmentDonut, SalespersonChart } from "./sales-charts";
 
@@ -77,14 +77,16 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
   const prevFrom = custom ? toDateOnlyString(new Date(d0(from).getTime() - days * 86_400_000)) : `${shiftMonth(month, -1)}-01`;
   const prevEnd = custom ? toDateOnlyString(new Date(d0(from).getTime() - 86_400_000)) : monthEnd(shiftMonth(month, -1));
 
-  const [all, prev, opts, people, locks, board] = await Promise.all([
+  const [all, prev, opts, people, locks, board, fixedRates] = await Promise.all([
     listSales(actor, { from, to, ownerEmployeeId: owner }),
     listSales(actor, { from: prevFrom, to: prevEnd, ownerEmployeeId: owner }),
     canAdd ? saleFormOptions(actor) : null,
     salespeople(actor),
     lockedMonths(),
     rateBoard(),
+    monthRates(),
   ]);
+  const monthFixed = custom ? undefined : fixedRates.get(month);
   const rows = all.filter((r) => (!dept || r.department === dept) && (!status || r.status === status));
   // ID column: 1, 2, 3… per month, oldest first (rows arrive newest first).
   const seq = new Map<string, number>();
@@ -230,7 +232,14 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
             <CardContent><SalespersonChart data={s.byOwner.map((o) => ({ name: o.name, received: o.received.netUsd, pipeline: o.pipeline.netUsd }))} /></CardContent>
           </Card>
         ) : null}
-        <RateBoard canEdit={isAdmin} board={{ mode: board.mode, manual: board.manual, live: board.live && { ...board.live, fetchedAt: board.live.fetchedAt.toISOString() } }} />
+        <div className="space-y-2">
+          {monthFixed && (
+            <p className="rounded-md border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+              {month} sales are valued at that month&apos;s rates: £1 = ${monthFixed.GBP.toFixed(4)}, €1 = ${monthFixed.EUR.toFixed(4)}. The panel below applies to months without fixed rates.
+            </p>
+          )}
+          <RateBoard canEdit={isAdmin} board={{ mode: board.mode, manual: board.manual, live: board.live && { ...board.live, fetchedAt: board.live.fetchedAt.toISOString() } }} />
+        </div>
       </section>
 
       <nav className="flex flex-wrap gap-1 border-b">

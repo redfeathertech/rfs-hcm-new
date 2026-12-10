@@ -1320,3 +1320,14 @@ model SalesRateSetting {
   updatedById String?
   updatedAt   DateTime @updatedAt
 }
+
+/// Fixed exchange rates for one month ("2026-08"): sales dated in that month are valued at these instead of the panel.
+model SalesMonthRate {
+  month       String   @id @db.VarChar(7)
+  gbpRate     Decimal  @db.Decimal(16, 8)
+  eurRate     Decimal  @db.Decimal(16, 8)
+  /// Where the rates came from, e.g. "ECB monthly average"
+  source      String?  @db.VarChar(80)
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+}

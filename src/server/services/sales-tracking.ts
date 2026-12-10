@@ -5,7 +5,7 @@ import { db } from "@/server/db";
 import { recordAudit } from "@/server/audit";
 import { AppError, ForbiddenError, NotFoundError } from "@/server/errors";
 import { assertPermission, can, type Actor } from "@/server/auth/session";
-import { rateBoard } from "@/server/services/sales-rates";
+import { monthRates, rateBoard, ratesForDate } from "@/server/services/sales-rates";
 import { addSheet, companyName, newWorkbook, toFile, type Column, type ReportFile } from "@/server/services/reports";
 import {
   CURRENCY_SYMBOL, MAX_SALE_AMOUNT, optionList, round2, SALE_OPTION_PRESETS, SALE_STATUS_LABEL, SALE_STATUSES, SALES_DEPARTMENT_LABEL,
@@ -165,9 +165,10 @@ function validate(input: SaleInput) {
 /** Rate snapshot for a save: the rate of the Exchange rates panel (live or manual), USD = 1. */
 async function rateFor(input: SaleInput) {
   if (input.currency === "USD") return { fxRate: 1, fxSource: "BASE", fxFetchedAt: null as Date | null };
-  const board = await rateBoard();
-  const rate = board.effective[input.currency];
+  const { rates, fixed, board } = await ratesForDate(input.saleDate);
+  const rate = rates[input.currency];
   if (!(rate > 0)) throw new AppError(`No ${input.currency} rate is set — set it in the Exchange rates panel first.`);
+  if (fixed) return { fxRate: rate, fxSource: "MONTH", fxFetchedAt: null as Date | null };
   return { fxRate: rate, fxSource: board.mode, fxFetchedAt: board.mode === "LIVE" ? (board.live?.fetchedAt ?? null) : null };
 }
 
@@ -178,7 +179,7 @@ async function receivedRate(input: SaleInput, fx: { fxRate: number }) {
   const rc = input.receivedCurrency ?? input.currency;
   if (rc === input.currency) return fx.fxRate;
   if (rc === "USD") return 1;
-  return (await rateBoard()).effective[rc] || fx.fxRate;
+  return (await ratesForDate(input.saleDate)).rates[rc] || fx.fxRate;
 }
 
 function dataFor(input: SaleInput, owner: string | null, fx: { fxRate: number; fxSource: string; fxFetchedAt: Date | null }, recvRate: number) {
@@ -291,17 +292,19 @@ export async function listSales(actor: Actor, range: Range): Promise<SaleRow[]> 
     }),
     lockedMonths(),
   ]);
-  // Value every sale at the rate board's rates (live or manual); the saved rate stays on the record.
-  const board = await rateBoard();
+  // Value every sale at its month's fixed rates when that month has them, otherwise at the rate board's (live or manual);
+  // the saved rate stays on the record.
+  const [board, months] = await Promise.all([rateBoard(), monthRates()]);
   const userIds = [...new Set(rows.map((r) => r.createdById))];
   const users = userIds.length ? await db.user.findMany({ where: { id: { in: userIds } }, select: { id: true, displayName: true } }) : [];
   const name = new Map(users.map((u) => [u.id, u.displayName]));
   return rows.map((r) => {
-    const boardRate = board.effective[r.currency];
+    const effective = months.get(toDateOnlyString(r.saleDate).slice(0, 7)) ?? board.effective;
+    const boardRate = effective[r.currency];
     const rate = boardRate > 0 ? boardRate : num(r.fxRate);
     const receivedCurrency = r.receivedCurrency ?? r.currency;
     const received = r.receivedAmount == null ? num(r.grossAmount) : num(r.receivedAmount);
-    const recvRate = receivedCurrency === r.currency ? rate : board.effective[receivedCurrency] || 1;
+    const recvRate = receivedCurrency === r.currency ? rate : effective[receivedCurrency] || 1;
     const amounts = { gross: num(r.grossAmount), tax: num(r.taxAmount), vat: num(r.vatAmount), fee: num(r.feeAmount), bankFee: num(r.bankFeeAmount), rate };
     const receivedSet = r.receivedAmount != null || r.receivedCurrency != null;
     const usd = saleUsd({ ...amounts, tax: receivedSet ? 0 : amounts.tax, gross: received, rate: recvRate });
