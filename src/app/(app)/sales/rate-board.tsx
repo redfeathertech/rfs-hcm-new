@@ -17,7 +17,8 @@ const ROWS = [
 ] as const;
 
 /** The rates every sale on this page is valued at: Live (fetched) or Manual (typed), set by an admin. */
-export function RateBoard({ board, canEdit, className }: { board: Board; canEdit: boolean; className?: string }) {
+/** With `fixed`, the page shows a month that has its own rates: the panel shows and edits those instead. */
+export function RateBoard({ board, canEdit, className, fixed }: { board: Board; canEdit: boolean; className?: string; fixed?: { month: string; label: string; GBP: number; EUR: number } }) {
   const router = useRouter();
   const [mode, setMode] = useState(board.mode);
   const [state, action] = useActionState(saveRateBoardAction, null);
@@ -34,18 +35,19 @@ export function RateBoard({ board, canEdit, className }: { board: Board; canEdit
     <Card className={className}>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base"><ArrowLeftRight className="size-4" /> Exchange rates</CardTitle>
-        <CardDescription>Every sale on this page is converted to USD at these rates.</CardDescription>
+        <CardDescription>{fixed ? `Rates for ${fixed.label}: every sale in this month is converted to USD at these.` : "Every sale on this page is converted to USD at these rates."}</CardDescription>
       </CardHeader>
       <CardContent>
-        <form action={action} className="grid gap-4">
-          <div className="grid grid-cols-2 rounded-lg bg-muted p-1" role="radiogroup" aria-label="Rate source">
+        <form key={fixed?.month ?? "panel"} action={action} className="grid gap-4">
+          {fixed && <input type="hidden" name="month" value={fixed.month} />}
+          {!fixed && <div className="grid grid-cols-2 rounded-lg bg-muted p-1" role="radiogroup" aria-label="Rate source">
             {(["LIVE", "MANUAL"] as const).map((m) => (
               <label key={m} className={cn("rounded-md py-1.5 text-center text-sm font-medium transition-colors", mode === m ? "bg-background shadow-sm" : "text-muted-foreground", canEdit ? "cursor-pointer" : "cursor-default")}>
                 <input type="radio" name="mode" value={m} checked={mode === m} disabled={!canEdit} onChange={() => setMode(m)} className="sr-only" />
                 {m === "LIVE" ? "Live" : "Manual"}
               </label>
             ))}
-          </div>
+          </div>}
 
           <div className="grid gap-2">
             <div className="flex items-center justify-between rounded-lg border px-3 py-2">
@@ -58,12 +60,12 @@ export function RateBoard({ board, canEdit, className }: { board: Board; canEdit
                   <div className="text-sm"><span className="font-semibold">{sym} {c}</span> <span className="text-muted-foreground">{name}</span></div>
                   <div className="text-[11px] text-muted-foreground">{board.live ? `Live ${board.live[c].toFixed(4)}` : "Live rate unavailable"}</div>
                 </div>
-                {mode === "MANUAL" && canEdit ? (
-                  <input name={c.toLowerCase()} type="number" step="0.0001" min="0" required defaultValue={board.manual[c] ?? board.live?.[c] ?? ""}
+                {(fixed || mode === "MANUAL") && canEdit ? (
+                  <input name={c.toLowerCase()} type="number" step="0.0001" min="0" required defaultValue={fixed ? fixed[c] : board.manual[c] ?? board.live?.[c] ?? ""}
                     className="h-9 w-28 rounded-md border bg-transparent px-2 text-right text-base font-semibold tabular-nums" aria-label={`1 ${c} in USD`} />
                 ) : (
                   <>
-                    <span className="text-base font-semibold tabular-nums">{inUse(c)?.toFixed(4) ?? "—"}</span>
+                    <span className="text-base font-semibold tabular-nums">{(fixed ? fixed[c] : inUse(c))?.toFixed(4) ?? "—"}</span>
                     {canEdit && <input type="hidden" name={c.toLowerCase()} value={board.manual[c] ?? ""} />}
                   </>
                 )}
@@ -71,11 +73,13 @@ export function RateBoard({ board, canEdit, className }: { board: Board; canEdit
             ))}
           </div>
 
-          {canEdit && <SubmitButton className="w-full">{changed ? `Use ${mode === "LIVE" ? "live" : "manual"} rates` : "Apply"}</SubmitButton>}
-          <p className="text-[11px] text-muted-foreground">
+          {canEdit && <SubmitButton className="w-full">{fixed ? `Save ${fixed.label} rates` : changed ? `Use ${mode === "LIVE" ? "live" : "manual"} rates` : "Apply"}</SubmitButton>}
+          {fixed ? (
+            <p className="text-[11px] text-muted-foreground">Fixed rates for {fixed.label}. Months without their own rates use the panel ({board.mode === "LIVE" ? "live" : "manual"} rates).</p>
+          ) : <p className="text-[11px] text-muted-foreground">
             Now using: <span className="font-medium text-foreground">{board.mode === "LIVE" ? "live rates" : "manual rates"}</span>
             {board.live ? ` · live source ${board.live.provider}` : ""}. Each sale also keeps the rate it was saved with.
-          </p>
+          </p>}
         </form>
       </CardContent>
     </Card>

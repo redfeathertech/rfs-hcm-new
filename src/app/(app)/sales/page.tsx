@@ -18,6 +18,8 @@ import { monthRates, rateBoard } from "@/server/services/sales-rates";
 import { RateBoard } from "./rate-board";
 import { DailyNetChart, DepartmentDonut, SalespersonChart } from "./sales-charts";
 
+const monthLabelOf = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+
 export const metadata = { title: "Sales" };
 
 const d0 = (iso: string) => new Date(`${iso}T00:00:00Z`);
@@ -232,14 +234,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
             <CardContent><SalespersonChart data={s.byOwner.map((o) => ({ name: o.name, received: o.received.netUsd, pipeline: o.pipeline.netUsd }))} /></CardContent>
           </Card>
         ) : null}
-        <div className="space-y-2">
-          {monthFixed && (
-            <p className="rounded-md border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-              {month} sales are valued at that month&apos;s rates: £1 = ${monthFixed.GBP.toFixed(4)}, €1 = ${monthFixed.EUR.toFixed(4)}. The panel below applies to months without fixed rates.
-            </p>
-          )}
-          <RateBoard canEdit={isAdmin} board={{ mode: board.mode, manual: board.manual, live: board.live && { ...board.live, fetchedAt: board.live.fetchedAt.toISOString() } }} />
-        </div>
+        <RateBoard canEdit={isAdmin} board={{ mode: board.mode, manual: board.manual, live: board.live && { ...board.live, fetchedAt: board.live.fetchedAt.toISOString() } }} fixed={monthFixed && { month, label: monthLabelOf(month), ...monthFixed }} />
       </section>
 
       <nav className="flex flex-wrap gap-1 border-b">

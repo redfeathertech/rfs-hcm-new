@@ -5,7 +5,7 @@ import { z } from "zod";
 import { requireActor } from "@/server/auth/session";
 import { formObject, runAction } from "@/server/action";
 import { deleteBank, removeCompanyLogo, saveBank, saveCompany, saveCompanyLogo } from "@/server/services/invoice-companies";
-import { saveRateBoard } from "@/server/services/sales-rates";
+import { saveMonthRate, saveRateBoard } from "@/server/services/sales-rates";
 import { SALE_CURRENCIES } from "@/core/sales/tracking";
 import { AppError, type ActionResult } from "@/server/errors";
 
@@ -74,6 +74,12 @@ export async function saveRateBoardAction(_prev: ActionResult | null, fd: FormDa
       if (!Number.isFinite(n)) throw new AppError("Rates must be numbers.");
       return n;
     };
+    const month = fd.get("month");
+    if (typeof month === "string" && month) {
+      await saveMonthRate(await requireActor(), month, rate("gbp"), rate("eur"));
+      revalidatePath("/sales");
+      return { ok: true, message: `Rates for ${month} saved.` };
+    }
     await saveRateBoard(await requireActor(), { mode, gbp: rate("gbp"), eur: rate("eur") });
     revalidatePath("/sales");
     return { ok: true, message: mode === "LIVE" ? "Using live rates." : "Using your manual rates." };

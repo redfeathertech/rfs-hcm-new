@@ -55,3 +55,13 @@ export async function ratesForDate(date: string): Promise<{ rates: Record<SaleCu
   const m = months.get(date.slice(0, 7));
   return { rates: m ?? board.effective, fixed: !!m, board };
 }
+
+/** Set the fixed rates of one month ("2026-08"). */
+export async function saveMonthRate(actor: Actor, month: string, gbp: number | null, eur: number | null) {
+  assertPermission(actor, "sales.manage", "all");
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new AppError("Choose a month.");
+  for (const v of [gbp, eur]) if (!(v != null && v > 0 && v < 1000)) throw new AppError("Enter both the GBP and EUR rates (more than 0).");
+  const data = { gbpRate: gbp!, eurRate: eur!, source: "Set by " + actor.displayName, updatedById: actor.userId };
+  await db.salesMonthRate.upsert({ where: { month }, create: { month, ...data }, update: data });
+  await recordAudit({ actor, action: "sales.month_rates", entityType: "SalesMonthRate", entityId: month, after: data });
+}
