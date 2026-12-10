@@ -1,7 +1,7 @@
 /** Freelance (Platform) mark: the origami bird, transparent background, in the platform blue. */
 export function FreelanceIcon({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 640 480" className={className} aria-hidden fill="#29B2FE">
+    <svg viewBox="0 0 640 480" className={className} aria-hidden fill="#00B7FC">
       <polygon points="110,2 258,55 134,47" />
       <polygon points="358,2 295,57 400,62" />
       <polygon points="377,2 638,2 420,61" />
