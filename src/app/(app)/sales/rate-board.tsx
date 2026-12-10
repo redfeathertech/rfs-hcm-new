@@ -75,7 +75,7 @@ export function RateBoard({ board, canEdit, className, fixed }: { board: Board; 
 
           {canEdit && <SubmitButton className="w-full">{fixed ? `Save ${fixed.label} rates` : changed ? `Use ${mode === "LIVE" ? "live" : "manual"} rates` : "Apply"}</SubmitButton>}
           {fixed ? (
-            <p className="text-[11px] text-muted-foreground">Fixed rates for {fixed.label}. Months without their own rates use the panel ({board.mode === "LIVE" ? "live" : "manual"} rates).</p>
+            <p className="text-[11px] text-muted-foreground">Fixed rates for {fixed.label}{canEdit ? "" : " (month locked: rates cannot change)"}. Months without their own rates use the panel ({board.mode === "LIVE" ? "live" : "manual"} rates).</p>
           ) : <p className="text-[11px] text-muted-foreground">
             Now using: <span className="font-medium text-foreground">{board.mode === "LIVE" ? "live rates" : "manual rates"}</span>
             {board.live ? ` · live source ${board.live.provider}` : ""}. Each sale also keeps the rate it was saved with.

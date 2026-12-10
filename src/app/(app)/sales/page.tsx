@@ -234,7 +234,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
             <CardContent><SalespersonChart data={s.byOwner.map((o) => ({ name: o.name, received: o.received.netUsd, pipeline: o.pipeline.netUsd }))} /></CardContent>
           </Card>
         ) : null}
-        <RateBoard canEdit={isAdmin} board={{ mode: board.mode, manual: board.manual, live: board.live && { ...board.live, fetchedAt: board.live.fetchedAt.toISOString() } }} fixed={monthFixed && { month, label: monthLabelOf(month), ...monthFixed }} />
+        <RateBoard canEdit={isAdmin && !(monthFixed && monthLocked)} board={{ mode: board.mode, manual: board.manual, live: board.live && { ...board.live, fetchedAt: board.live.fetchedAt.toISOString() } }} fixed={monthFixed && { month, label: monthLabelOf(month), ...monthFixed }} />
       </section>
 
       <nav className="flex flex-wrap gap-1 border-b">

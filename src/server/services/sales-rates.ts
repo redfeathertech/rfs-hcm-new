@@ -61,6 +61,8 @@ export async function saveMonthRate(actor: Actor, month: string, gbp: number | n
   assertPermission(actor, "sales.manage", "all");
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new AppError("Choose a month.");
   for (const v of [gbp, eur]) if (!(v != null && v > 0 && v < 1000)) throw new AppError("Enter both the GBP and EUR rates (more than 0).");
+  const y = Number(month.slice(0, 4)), m = Number(month.slice(5, 7));
+  if (await db.salesMonthLock.findUnique({ where: { year_month: { year: y, month: m } } })) throw new AppError(`${month} is locked: its rates cannot change. Unlock the month first.`);
   const data = { gbpRate: gbp!, eurRate: eur!, source: "Set by " + actor.displayName, updatedById: actor.userId };
   await db.salesMonthRate.upsert({ where: { month }, create: { month, ...data }, update: data });
   await recordAudit({ actor, action: "sales.month_rates", entityType: "SalesMonthRate", entityId: month, after: data });

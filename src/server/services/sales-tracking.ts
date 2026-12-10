@@ -136,7 +136,16 @@ export async function setSalesMonthLock(actor: Actor, month: string, locked: boo
   assertPermission(actor, "sales.manage", "all");
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new AppError("Choose a month.");
   const key = ym(`${month}-01`);
-  if (locked) await db.salesMonthLock.upsert({ where: { year_month: key }, create: { ...key, lockedById: actor.userId }, update: {} });
+  if (locked) {
+    await db.salesMonthLock.upsert({ where: { year_month: key }, create: { ...key, lockedById: actor.userId }, update: {} });
+    // Freeze the month's rates: a month locked without its own rates keeps the panel's rates of today.
+    if (!(await db.salesMonthRate.findUnique({ where: { month } }))) {
+      const board = await rateBoard();
+      if (board.effective.GBP > 0 && board.effective.EUR > 0) {
+        await db.salesMonthRate.create({ data: { month, gbpRate: board.effective.GBP, eurRate: board.effective.EUR, source: `Panel rates when locked (${board.mode.toLowerCase()})`, updatedById: actor.userId } });
+      }
+    }
+  }
   else await db.salesMonthLock.deleteMany({ where: key });
   await recordAudit({ actor, action: locked ? "sales.month_lock" : "sales.month_unlock", entityType: "SalesMonthLock", entityId: month, after: { month, locked } });
 }
