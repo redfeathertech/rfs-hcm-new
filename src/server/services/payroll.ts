@@ -38,6 +38,7 @@ async function calculateRunItems(run: PayrollRun, onlyEmployeeId?: string) {
       joiningDate: { lte: d0(end) },
       OR: [{ exitDate: null }, { exitDate: { gte: d0(start) } }],
       NOT: { status: "INACTIVE", exitDate: null }, // deactivated without an exit date: excluded until HR sets one
+      excludeFromPayroll: false, // settled outside the payroll
     },
     include: {
       department: { select: { name: true } },

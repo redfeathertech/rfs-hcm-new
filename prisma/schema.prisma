@@ -157,6 +157,8 @@ model Employee {
   flexibleFrom   DateTime?        @db.Date
   /// Sales employee: monthly target and commission (commission is paid as an earning in that month's payroll)
   isSales        Boolean          @default(false)
+  /// Paid outside the payroll (owners / partners settled separately): never added to a payroll run
+  excludeFromPayroll Boolean      @default(false)
 
   departmentId  String?
   department    Department?  @relation(fields: [departmentId], references: [id])
