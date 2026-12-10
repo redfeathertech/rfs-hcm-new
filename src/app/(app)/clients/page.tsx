@@ -97,12 +97,12 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
               </span>
               <div className="flex gap-2">
                 {page > 1 ? (
-                  <Button asChild variant="outline" size="sm"><Link href={pageHref(page - 1)}><ChevronLeft className="size-4" /> Previous</Link></Button>
+                  <Button asChild variant="outline" size="sm"><Link href={pageHref(page - 1)} scroll={false}><ChevronLeft className="size-4" /> Previous</Link></Button>
                 ) : (
                   <Button variant="outline" size="sm" disabled><ChevronLeft className="size-4" /> Previous</Button>
                 )}
                 {page < pages ? (
-                  <Button asChild variant="outline" size="sm"><Link href={pageHref(page + 1)}>Next <ChevronRight className="size-4" /></Link></Button>
+                  <Button asChild variant="outline" size="sm"><Link href={pageHref(page + 1)} scroll={false}>Next <ChevronRight className="size-4" /></Link></Button>
                 ) : (
                   <Button variant="outline" size="sm" disabled>Next <ChevronRight className="size-4" /></Button>
                 )}
