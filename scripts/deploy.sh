@@ -18,7 +18,7 @@ cd "$(dirname "$0")/.."
 # shellcheck disable=SC1091
 source .env.deploy
 DEPLOY_KEY="${DEPLOY_KEY/#\~/$HOME}"
-SSH=(ssh -i "$DEPLOY_KEY" -o IdentitiesOnly=yes -o BatchMode=yes -p "$DEPLOY_PORT" "$DEPLOY_SSH")
+SSH=(ssh -i "$DEPLOY_KEY" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 -p "$DEPLOY_PORT" "$DEPLOY_SSH")
 
 if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
   echo "Commit your changes first: the deployed version is named after the commit."; exit 1
