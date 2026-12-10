@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Clock3, Download, Globe2, Lock, Store, TrendingUp } from "lucide-react";
+import { FreelanceIcon } from "@/components/icons/freelance-icon";
+import { ChevronLeft, ChevronRight, Clock3, Download, Lock, Store, TrendingUp } from "lucide-react";
 import { can, requirePagePermission } from "@/server/auth/session";
 import { listSales, lockedMonths, saleFormOptions, salesScope, salespeople, summarise, type SaleRow, type SalesTotals } from "@/server/services/sales-tracking";
 import {
@@ -197,7 +198,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
       <section className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Net revenue (received)" value={formatUSD(s.combined.netUsd)} hint={trend(s.combined.netUsd, p.combined.netUsd)} icon={TrendingUp} tone="success" />
         <StatCard label="Core Sales · received" value={formatUSD(s.byDept.FRONT.netUsd)} hint={`${s.byDept.FRONT.count} sales · pipeline ${formatUSD(s.pipelineByDept.FRONT.netUsd)}`} icon={Store} tone="warning" />
-        <StatCard label="Freelance · received" value={formatUSD(s.byDept.FREELANCE.netUsd)} hint={`${s.byDept.FREELANCE.count} sales · pipeline ${formatUSD(s.pipelineByDept.FREELANCE.netUsd)}`} icon={Globe2} tone="info" />
+        <StatCard label="Freelance · received" value={formatUSD(s.byDept.FREELANCE.netUsd)} hint={`${s.byDept.FREELANCE.count} sales · pipeline ${formatUSD(s.pipelineByDept.FREELANCE.netUsd)}`} icon={FreelanceIcon} tone="info" />
         <StatCard label="Pipeline (pending + ongoing)" value={formatUSD(s.pipeline.netUsd)} hint={`${s.byStatus.PENDING.count} to be confirmed · ${s.byStatus.ONGOING.count} ongoing`} icon={Clock3} tone="default" />
       </section>
 
