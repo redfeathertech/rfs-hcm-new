@@ -18,6 +18,8 @@ cd "$(dirname "$0")/.."
 # shellcheck disable=SC1091
 source .env.deploy
 DEPLOY_KEY="${DEPLOY_KEY/#\~/$HOME}"
+# sshr: run a remote command, retried (the shared host resets connections under load). Not for stdin uploads.
+sshr() { local i; for i in 1 2 3 4 5; do "${SSH[@]}" "$@" && return 0; echo "  ssh failed, retrying ($i/5)" >&2; sleep 5; done; return 1; }
 SSH=(ssh -i "$DEPLOY_KEY" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=30 -o ServerAliveCountMax=10 -p "$DEPLOY_PORT" "$DEPLOY_SSH")
 
 if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
@@ -42,7 +44,7 @@ cp -r prisma "$STAGE/nodejs/prisma"   # schema + migrations, for migrate deploy 
 # The live Prisma client is a Linux build. If the data model changed, build a new one here for Linux
 # (the server's trimmed @prisma/client cannot run `prisma generate`) and ship it with this version.
 norm() { tr -d '\r' | grep -v binaryTargets | sed 's/[[:space:]]\+/ /g; s/^ //; s/ $//' | grep -v '^$' | sort; }
-LIVE_SCHEMA=$("${SSH[@]}" "cat $DEPLOY_DIR/current/nodejs/node_modules/.prisma/client/schema.prisma")
+LIVE_SCHEMA=$(sshr "cat $DEPLOY_DIR/current/nodejs/node_modules/.prisma/client/schema.prisma")
 if [ "$(norm < prisma/schema.prisma)" != "$(printf '%s\n' "$LIVE_SCHEMA" | norm)" ]; then
   echo "==> Prisma schema changed: generating a Linux client"
   sed 's/^\([[:space:]]*\)provider *= *"prisma-client-js"/&\n\1binaryTargets = ["native", "debian-openssl-1.1.x"]/' prisma/schema.prisma > "$STAGE/schema.linux.prisma"
@@ -55,7 +57,7 @@ echo "==> Uploading"
 tar -C "$STAGE" -czf "$STAGE/upload.tgz" nodejs
 mkdir -p "$STAGE/parts" && split -b 4m -d -a 3 "$STAGE/upload.tgz" "$STAGE/parts/p"
 echo "$(du -h "$STAGE/upload.tgz" | cut -f1) in $(ls "$STAGE/parts" | wc -l) parts"
-"${SSH[@]}" "rm -rf $DEPLOY_DIR/versions/.upload-$SHA && mkdir -p $DEPLOY_DIR/versions/.upload-$SHA"
+sshr "rm -rf $DEPLOY_DIR/versions/.upload-$SHA && mkdir -p $DEPLOY_DIR/versions/.upload-$SHA"
 for f in "$STAGE"/parts/*; do
   n=$(basename "$f")
   for try in 1 2 3 4 5; do
@@ -64,11 +66,11 @@ for f in "$STAGE"/parts/*; do
     echo "  $n failed, retrying ($try/5)"; sleep 5
   done
 done
-"${SSH[@]}" "set -e; cd $DEPLOY_DIR/versions; rm -rf .incoming-$SHA; mkdir -p .incoming-$SHA; cat .upload-$SHA/p* | tar -xzf - -C .incoming-$SHA; rm -rf .upload-$SHA"
+sshr "set -e; cd $DEPLOY_DIR/versions; rm -rf .incoming-$SHA; mkdir -p .incoming-$SHA; cat .upload-$SHA/p* | tar -xzf - -C .incoming-$SHA; rm -rf .upload-$SHA"
 
 # Migrations run from this PC through an SSH tunnel: the shared host may not execute Prisma's engine binaries.
 echo "==> Applying database migrations (SSH tunnel)"
-REMOTE_DB_URL=$("${SSH[@]}" "grep '^DATABASE_URL=' $DEPLOY_DIR/config/.env" | sed "s/^DATABASE_URL=//; s/\r\$//; s/^[\"']//; s/[\"']\$//")
+REMOTE_DB_URL=$(sshr "grep '^DATABASE_URL=' $DEPLOY_DIR/config/.env" | sed "s/^DATABASE_URL=//; s/\r\$//; s/^[\"']//; s/[\"']\$//")
 TUNNEL_PORT=3308
 "${SSH[@]}" -N -o ExitOnForwardFailure=yes -L "$TUNNEL_PORT:127.0.0.1:3306" &
 TUNNEL_PID=$!
