@@ -74,7 +74,7 @@ REMOTE_DB_URL=$(sshr "grep '^DATABASE_URL=' $DEPLOY_DIR/config/.env" | sed "s/^D
 TUNNEL_PORT=3308
 "${SSH[@]}" -N -o ExitOnForwardFailure=yes -L "$TUNNEL_PORT:127.0.0.1:3306" &
 TUNNEL_PID=$!
-trap 'kill $TUNNEL_PID 2>/dev/null; rm -rf "$STAGE"' EXIT
+trap 'kill $TUNNEL_PID 2>/dev/null; rm -rf "$STAGE"; true' EXIT
 for i in $(seq 1 20); do (exec 3<>"/dev/tcp/127.0.0.1/$TUNNEL_PORT") 2>/dev/null && break; sleep 1; done
 DATABASE_URL=$(printf '%s' "$REMOTE_DB_URL" | sed "s#@[^/@]*/#@127.0.0.1:$TUNNEL_PORT/#") npx prisma migrate deploy
 kill $TUNNEL_PID 2>/dev/null || true
