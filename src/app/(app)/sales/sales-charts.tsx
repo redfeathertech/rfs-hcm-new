@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 const usd = (v: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(v);
@@ -30,28 +31,30 @@ export function DailyNetChart({ data }: { data: { day: string; front: number; fr
   );
 }
 
-/** Donut: share of received net revenue per department. */
+/** Donut: share of received net revenue per department. Hovering (or tapping) a slice shows it in the centre, in place of the total. */
 export function DepartmentDonut({ front, freelance }: { front: number; freelance: number }) {
+  const [active, setActive] = useState<number | null>(null);
   const data = [
     { name: "Core Sales", value: front, fill: SALES_COLORS.front },
     { name: "Freelance", value: freelance, fill: SALES_COLORS.freelance },
   ];
   const total = front + freelance;
+  const shown = active == null ? null : data[active];
   if (total <= 0) return <p className="flex h-56 items-center justify-center text-sm text-muted-foreground">No received sales yet</p>;
   return (
     <div className="relative h-56 w-full">
       <ResponsiveContainer width="100%" height="100%">
         <PieChart>
-          <Pie data={data} dataKey="value" nameKey="name" innerRadius="62%" outerRadius="88%" paddingAngle={2} stroke="none">
+          <Pie data={data} dataKey="value" nameKey="name" innerRadius="62%" outerRadius="88%" paddingAngle={2} stroke="none"
+            onMouseEnter={(_, i) => setActive(i)} onMouseLeave={() => setActive(null)} onClick={(_, i) => setActive(i)}>
             {data.map((d) => <Cell key={d.name} fill={d.fill} />)}
           </Pie>
-          <Tooltip contentStyle={tooltipStyle} formatter={(v, name) => [`${usd2(Number(v))} · ${Math.round((Number(v) / total) * 100)}%`, String(name)]} />
           <Legend wrapperStyle={{ fontSize: 12 }} iconType="circle" verticalAlign="bottom" />
         </PieChart>
       </ResponsiveContainer>
       <div className="pointer-events-none absolute inset-x-0 top-[38%] text-center">
-        <div className="text-xs text-muted-foreground">Received</div>
-        <div className="text-base font-semibold tabular-nums">{usd(total)}</div>
+        <div className="text-xs text-muted-foreground">{shown ? `${shown.name} · ${Math.round((shown.value / total) * 100)}%` : "Received"}</div>
+        <div className="text-base font-semibold tabular-nums">{shown ? usd2(shown.value) : usd(total)}</div>
       </div>
     </div>
   );
