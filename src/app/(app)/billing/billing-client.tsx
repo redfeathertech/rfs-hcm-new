@@ -107,7 +107,7 @@ export function AddSubscriptionButton() {
 }
 
 /** `nextDate`: the date "Renewed" would move to, or null when the date has to be typed in. */
-export function SubscriptionActions({ item, nextDate, due }: { item: SubscriptionValues; nextDate: string | null; due: boolean }) {
+export function SubscriptionActions({ item, nextDate }: { item: SubscriptionValues; nextDate: string | null }) {
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
   const run = (fn: () => Promise<ActionResult>) =>
@@ -118,20 +118,19 @@ export function SubscriptionActions({ item, nextDate, due }: { item: Subscriptio
     });
   return (
     <div className="flex items-center justify-end gap-1">
-      {due && !item.cancelled && (
-        <Button
-          size="sm" variant="outline" disabled={pending}
-          onClick={() => {
-            if (!nextDate) return setOpen(true);
-            if (confirm(`Has ${item.name} been paid? The next renewal date becomes ${nextDate}.`)) run(() => renewSubscriptionAction(item.id));
-          }}
-        >
-          {pending ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5" />} Renewed
-        </Button>
-      )}
       <DropdownMenu>
-        <DropdownMenuTrigger asChild><Button size="icon" variant="ghost" disabled={pending} aria-label={`Actions for ${item.name}`}><MoreHorizontal className="size-4" /></Button></DropdownMenuTrigger>
+        <DropdownMenuTrigger asChild><Button size="icon" variant="ghost" disabled={pending} aria-label={`Actions for ${item.name}`}>{pending ? <Loader2 className="size-4 animate-spin" /> : <MoreHorizontal className="size-4" />}</Button></DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          {item.renewsOn && !item.cancelled && (
+            <DropdownMenuItem
+              onSelect={() => {
+                if (!nextDate) return setOpen(true);
+                if (confirm(`Has ${item.name} been paid? The next renewal date becomes ${nextDate}.`)) run(() => renewSubscriptionAction(item.id));
+              }}
+            >
+              <Check className="size-4" /> Mark as renewed
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem onSelect={() => setOpen(true)}><Pencil className="size-4" /> Edit</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => run(() => cancelSubscriptionAction(item.id, !item.cancelled))}>
             {item.cancelled ? <ArchiveRestore className="size-4" /> : <Archive className="size-4" />} {item.cancelled ? "Use again" : "No longer used"}

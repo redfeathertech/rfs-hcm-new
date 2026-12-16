@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BellRing, CreditCard } from "lucide-react";
+import { BellRing } from "lucide-react";
 import { can, requirePagePermission } from "@/server/auth/session";
 import { listSubscriptions } from "@/server/services/subscriptions";
 import { CATEGORY_LABEL, CYCLE_LABEL, nextRenewal, renewalState, renewalText, type RenewalState } from "@/core/subscriptions";
@@ -20,6 +20,7 @@ const STATE_STYLE: Record<RenewalState, string> = {
   OK: "bg-success/15 text-success",
   NO_DATE: "bg-muted text-muted-foreground",
 };
+const none = <span className="text-muted-foreground/60">—</span>;
 const day = (iso: string | null) => (iso ? formatDate(parseDateOnly(iso)) : "—");
 
 export default async function BillingPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
@@ -60,51 +61,46 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
         <EmptyState title={unused ? "Nothing here" : "No services yet"} description={unused ? undefined : "Add hosting, domains, chat tools, phone lines and anything else that has to be renewed."} />
       ) : (
         <Card className="py-0">
-          <Table>
+          <Table className="[&_td]:px-3 [&_td]:py-3.5 [&_th]:px-3 [&_th]:text-xs [&_th]:font-medium [&_th]:text-muted-foreground [&_tr>*:first-child]:pl-5 [&_tr>*:last-child]:pr-4">
             <TableHeader>
               <TableRow>
                 <TableHead>Service</TableHead>
-                <TableHead>Type</TableHead>
-                <TableHead>Plan</TableHead>
                 <TableHead>Email</TableHead>
                 <TableHead>Bought on</TableHead>
                 <TableHead>Renews on</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Billed</TableHead>
-                <TableHead className="text-right">Cost</TableHead>
+                <TableHead>Remaining</TableHead>
                 <TableHead>Card</TableHead>
-                <TableHead>Renewal</TableHead>
-                {canManage && <TableHead />}
+                <TableHead className="text-right">Cost</TableHead>
+                {canManage && <TableHead className="w-12" />}
               </TableRow>
             </TableHeader>
             <TableBody>
               {rows.map(({ state, ...r }) => (
                 <TableRow key={r.id}>
-                  <TableCell className="min-w-28 whitespace-normal font-medium">
-                    {r.name}
-                    {r.website && <span className="block text-xs font-normal text-muted-foreground">{r.website}</span>}
-                  </TableCell>
-                  <TableCell>{CATEGORY_LABEL[r.category]}</TableCell>
-                  <TableCell className="min-w-28 whitespace-normal">{r.plan ?? "—"}</TableCell>
-                  <TableCell>{r.accountEmail ?? "—"}</TableCell>
-                  <TableCell className="tabular-nums">{day(r.purchasedOn)}</TableCell>
-                  <TableCell className="tabular-nums">{day(r.renewsOn)}</TableCell>
                   <TableCell>
-                    <span className={cn("inline-flex rounded-full px-2 py-0.5 text-xs font-medium", r.cancelled ? STATE_STYLE.NO_DATE : STATE_STYLE[state])}>{r.cancelled ? "No longer used" : renewalText(r.renewsOn, today)}</span>
+                    <span className="block font-medium">{r.name}</span>
+                    <span className="block text-xs text-muted-foreground">{r.plan ?? CATEGORY_LABEL[r.category]}</span>
                   </TableCell>
-                  <TableCell>{CYCLE_LABEL[r.cycle]}</TableCell>
+                  <TableCell>{r.accountEmail ?? none}</TableCell>
+                  <TableCell className="tabular-nums">{r.purchasedOn ? day(r.purchasedOn) : none}</TableCell>
+                  <TableCell className="tabular-nums">{r.renewsOn ? day(r.renewsOn) : none}</TableCell>
+                  <TableCell>
+                    {r.cancelled || r.renewsOn ? (
+                      <span className={cn("inline-flex rounded-full px-2 py-0.5 text-xs font-medium", r.cancelled ? STATE_STYLE.NO_DATE : STATE_STYLE[state])}>{r.cancelled ? "No longer used" : renewalText(r.renewsOn, today)}</span>
+                    ) : none}
+                  </TableCell>
+                  <TableCell className="tabular-nums" title={r.cardName ?? undefined}>{r.cardLast4 ? `•••• ${r.cardLast4}` : (r.cardName ?? none)}</TableCell>
                   <TableCell className="text-right tabular-nums">
-                    {r.cost == null ? "—" : `${r.currency} ${r.cost.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                    {r.cost == null ? none : (
+                      <>
+                        <span className="block">{r.currency} {r.cost.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(r.cost) ? 0 : 2, maximumFractionDigits: 2 })}</span>
+                        <span className="block text-xs text-muted-foreground">{CYCLE_LABEL[r.cycle]}</span>
+                      </>
+                    )}
                   </TableCell>
-                  <TableCell className="max-w-40 whitespace-normal">
-                    {!card(r) && "—"}
-                    {r.cardLast4 && <span className="flex items-center gap-1.5 tabular-nums"><CreditCard className="size-3.5 text-muted-foreground" />•••• {r.cardLast4}</span>}
-                    {r.cardName && <span className="block text-xs text-muted-foreground">{r.cardName}</span>}
-                  </TableCell>
-                  <TableCell>{r.autoRenew ? "Automatic" : "By hand"}</TableCell>
                   {canManage && (
                     <TableCell>
-                      <SubscriptionActions item={r} due={state === "EXPIRED" || state === "DUE_SOON"} nextDate={r.renewsOn && nextRenewal(r.renewsOn, r.cycle, today)} />
+                      <SubscriptionActions item={r} nextDate={r.renewsOn && nextRenewal(r.renewsOn, r.cycle, today)} />
                     </TableCell>
                   )}
                 </TableRow>
