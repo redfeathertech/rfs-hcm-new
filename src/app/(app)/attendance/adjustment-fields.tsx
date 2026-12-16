@@ -16,7 +16,7 @@ const CATEGORIES = [
 export function AdjustmentFields({
   defaults, errors, date, shifts = [], usualShiftName,
 }: {
-  defaults?: { checkIn?: string | null; checkOut?: string | null; reason?: string; category?: string; excused?: boolean; shiftId?: string | null };
+  defaults?: { checkIn?: string | null; checkOut?: string | null; category?: string; excused?: boolean; shiftId?: string | null };
   errors?: Record<string, string[] | undefined>;
   /** Work date being edited: shift timings are shown as they apply on it (weekday overrides). */
   date?: string;
@@ -56,14 +56,6 @@ export function AdjustmentFields({
       )}
       {/* Work from home / load shedding excuse the changed times; a correction does not. */}
       <input type="hidden" name="excused" value={String(CATEGORIES.find((c) => c.value === category)?.excuse ?? false)} />
-      <Field
-        label="Reason"
-        name="reason"
-        required
-        defaultValue={defaults?.reason ?? ""}
-        errors={errors?.reason}
-        placeholder={category === "LOAD_SHEDDING" ? "e.g. Office closed early — load shedding" : category === "WORK_FROM_HOME" ? "e.g. Work from home approved by director" : "e.g. Forgot to punch in; confirmed by manager"}
-      />
     </>
   );
 }

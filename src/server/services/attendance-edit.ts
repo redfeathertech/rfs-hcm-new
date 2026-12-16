@@ -37,7 +37,6 @@ export const CATEGORY_LABELS: Record<AdjustmentCategory, string> = {
 export type AdjustmentInput = {
   checkIn: string | null; // "HH:MM"
   checkOut: string | null;
-  reason: string;
   category: AdjustmentCategory;
   /** Company-sanctioned: the edited time is not counted late/early (both blank: the whole day is Present). */
   excused: boolean;
@@ -56,7 +55,6 @@ async function validateAdjustment(actor: Actor, dateStr: string, input: Adjustme
   if (!input.checkIn && !input.checkOut && !input.excused && !input.shiftId) {
     throw new AppError("Enter a check-in or check-out time, or choose a shift for this day (times may be empty only for work from home, load shedding or a shift change).");
   }
-  if (input.reason.trim().length < 3) throw new AppError("Give a reason for the change.");
   const shift = input.shiftId
     ? await db.shift.findFirst({ where: { id: input.shiftId, isActive: true }, include: { dayOverrides: true, graceSteps: true } })
     : null;
@@ -64,10 +62,10 @@ async function validateAdjustment(actor: Actor, dateStr: string, input: Adjustme
   return { date, shift };
 }
 
+/** No reason is asked for any more; one written on an earlier change is left as it is. */
 const adjustmentData = (input: AdjustmentInput, shift: { id: string } | null, actorId: string) => ({
   category: input.category,
   excused: input.excused && input.category !== "OTHER",
-  reason: input.reason.trim(),
   shiftId: shift?.id ?? null,
   createdById: actorId,
 });
@@ -76,7 +74,6 @@ const adjustmentData = (input: AdjustmentInput, shift: { id: string } | null, ac
 const auditDetails = (input: AdjustmentInput, shift: { name: string } | null) => ({
   category: input.category,
   excused: input.excused && input.category !== "OTHER",
-  reason: input.reason.trim(),
   shift: shift?.name ?? null,
 });
 
@@ -148,7 +145,7 @@ export async function saveAttendanceAdjustment(actor: Actor, input: AdjustmentIn
   const checkOut = resolved.checkOut ?? previous?.checkOut ?? null;
   if (checkIn && checkOut && checkOut <= checkIn) throw new AppError("Check-out must be after check-in.");
   const data = { checkIn, checkOut, ...adjustmentData(input, chosenShift, actor.userId) };
-  await db.attendanceAdjustment.upsert({ where: key, create: { employeeId: employee.id, workDate, ...data }, update: data });
+  await db.attendanceAdjustment.upsert({ where: key, create: { employeeId: employee.id, workDate, reason: "", ...data }, update: data });
   // The next day too: a changed shift can move that night's after-midnight check-out between the two days.
   await recomputeAttendance({ employeeIds: [employee.id], from: date, to: addDaysIso(date, 1) });
   const after = await db.attendanceDay.findUnique({ where: key });
@@ -199,7 +196,7 @@ export async function bulkSaveAttendanceAdjustments(actor: Actor, input: Adjustm
     const data = { ...times, ...adjustmentData(input, chosenShift, actor.userId) };
     await db.attendanceAdjustment.upsert({
       where: { employeeId_workDate: { employeeId: e.id, workDate } },
-      create: { employeeId: e.id, workDate, ...data },
+      create: { employeeId: e.id, workDate, reason: "", ...data },
       update: data,
     });
     updated.push(e.id);
