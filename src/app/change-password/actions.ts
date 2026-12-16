@@ -19,6 +19,6 @@ export async function changePasswordAction(_prev: ActionResult | null, fd: FormD
     await changeOwnPassword(actor, input.currentPassword, input.newPassword);
     return { ok: true };
   });
-  if (result.ok) redirect("/dashboard");
+  if (result.ok) redirect("/");
   return result;
 }
