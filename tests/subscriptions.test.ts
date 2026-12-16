@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { looksLikeCardNumber, nextRenewal, renewalState, renewalText } from "@/core/subscriptions";
+import { looksLikeCardNumber, matchesSearch, nextRenewal, renewalState, renewalText } from "@/core/subscriptions";
 import { hasScope, SYSTEM_ROLES } from "@/server/auth/permissions";
 
 const today = "2026-12-16";
@@ -45,5 +45,16 @@ describe("who sees Billing", () => {
   it("only Super Admin and Manager", () => {
     const allowed = Object.entries(SYSTEM_ROLES).filter(([, r]) => hasScope(r.permissions, "subscription.read", "all")).map(([k]) => k);
     expect(allowed.sort()).toEqual(["MANAGER", "SUPER_ADMIN"]);
+  });
+});
+
+describe("billing search", () => {
+  const s = { name: "Hostinger", plan: "Cloud Startup", category: "HOSTING" as const, accountEmail: "owner@example.com", website: "hostinger.com", cardName: "Visa", cardLast4: "4242" };
+  it("finds by name, plan, email or card, in any case and word order", () => {
+    for (const q of ["", "hostinger", "startup HOSTINGER", "owner@", "4242", "visa"]) expect(matchesSearch(s, q)).toBe(true);
+  });
+  it("needs every word to match", () => {
+    expect(matchesSearch(s, "hostinger enterprise")).toBe(false);
+    expect(matchesSearch({ ...s, plan: null, accountEmail: null, website: null, cardName: null, cardLast4: null }, "4242")).toBe(false);
   });
 });

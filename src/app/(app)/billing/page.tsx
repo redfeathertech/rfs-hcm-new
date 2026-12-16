@@ -2,7 +2,7 @@ import Link from "next/link";
 import { BellRing } from "lucide-react";
 import { can, requirePagePermission } from "@/server/auth/session";
 import { listSubscriptions } from "@/server/services/subscriptions";
-import { CATEGORY_LABEL, CYCLE_LABEL, nextRenewal, renewalState, renewalText, type RenewalState } from "@/core/subscriptions";
+import { CATEGORY_LABEL, CYCLE_LABEL, matchesSearch, nextRenewal, renewalState, renewalText, type RenewalState } from "@/core/subscriptions";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -11,6 +11,7 @@ import { parseDateOnly, todayInPKT, toDateOnlyString } from "@/lib/dates";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { AddSubscriptionButton, SubscriptionActions } from "./billing-client";
+import { BillingSearch } from "./search-box";
 
 export const metadata = { title: "Billing" };
 
@@ -23,13 +24,17 @@ const STATE_STYLE: Record<RenewalState, string> = {
 const none = <span className="text-muted-foreground/60">—</span>;
 const day = (iso: string | null) => (iso ? formatDate(parseDateOnly(iso)) : "—");
 
-export default async function BillingPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
+export default async function BillingPage({ searchParams }: { searchParams: Promise<{ view?: string; q?: string }> }) {
   const actor = await requirePagePermission("subscription.read", "all");
   const canManage = can(actor, "subscription.manage", "all");
-  const unused = (await searchParams).view === "unused";
+  const sp = await searchParams;
+  const unused = sp.view === "unused";
+  const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 80) : "";
   const today = toDateOnlyString(todayInPKT());
-  const rows = (await listSubscriptions(actor, unused)).map((r) => ({ ...r, state: renewalState(r.renewsOn, today) }));
-  const due = unused ? [] : rows.filter((r) => r.state === "EXPIRED" || r.state === "DUE_SOON");
+  const all = (await listSubscriptions(actor, unused)).map((r) => ({ ...r, state: renewalState(r.renewsOn, today) }));
+  const rows = all.filter((r) => matchesSearch(r, q));
+  // The reminder covers every service, whatever is searched for.
+  const due = unused ? [] : all.filter((r) => r.state === "EXPIRED" || r.state === "DUE_SOON");
   const card = (r: { cardName: string | null; cardLast4: string | null }) => [r.cardName, r.cardLast4 && `•••• ${r.cardLast4}`].filter(Boolean).join(" ");
 
   return (
@@ -54,11 +59,12 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
           </AlertDescription>
         </Alert>
       )}
-      <div className="mb-3 text-right">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <BillingSearch key={unused ? "unused" : "used"} q={q} unused={unused} />
         <Link href={unused ? "/billing" : "/billing?view=unused"} className="text-sm text-muted-foreground underline">{unused ? "Show services in use" : "Show no longer used"}</Link>
       </div>
       {rows.length === 0 ? (
-        <EmptyState title={unused ? "Nothing here" : "No services yet"} description={unused ? undefined : "Add hosting, domains, chat tools, phone lines and anything else that has to be renewed."} />
+        <EmptyState title={q ? `No service matches “${q}”` : unused ? "Nothing here" : "No services yet"} description={q || unused ? undefined : "Add hosting, domains, chat tools, phone lines and anything else that has to be renewed."} />
       ) : (
         <Card className="py-0">
           <Table className="[&_td]:px-3 [&_td]:py-3.5 [&_th]:px-3 [&_th]:text-xs [&_th]:font-medium [&_th]:text-muted-foreground [&_tr>*:first-child]:pl-5 [&_tr>*:last-child]:pr-4">

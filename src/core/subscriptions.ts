@@ -75,3 +75,12 @@ export function looksLikeCardNumber(text: string | null | undefined): boolean {
     return sum % 10 === 0;
   });
 }
+
+/** Billing search: every word typed has to appear somewhere in the service's name, plan, type, email, website or card. */
+export function matchesSearch(
+  s: { name: string; plan: string | null; category: SubscriptionCategory; accountEmail: string | null; website: string | null; cardName: string | null; cardLast4: string | null },
+  q: string,
+): boolean {
+  const text = [s.name, s.plan, CATEGORY_LABEL[s.category], s.accountEmail, s.website, s.cardName, s.cardLast4].filter(Boolean).join(" ").toLowerCase();
+  return q.toLowerCase().split(/\s+/).every((word) => text.includes(word));
+}
