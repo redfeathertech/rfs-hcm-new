@@ -60,7 +60,7 @@ const SECTIONS: { title: string; app?: NavApp; hiddenForRoles?: string[]; items:
   {
     title: "Billing",
     app: "billing",
-    items: [{ href: "/billing", label: "Subscriptions & renewals", icon: "subscriptions", permission: "subscription.read", scope: "all" }],
+    items: [{ href: "/billing", label: "Subscriptions", icon: "subscriptions", permission: "subscription.read", scope: "all" }],
   },
   {
     title: "Administration",
