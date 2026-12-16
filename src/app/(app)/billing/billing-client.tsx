@@ -5,7 +5,6 @@ import { Archive, ArchiveRestore, Check, Loader2, MoreHorizontal, Pencil, Plus, 
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Field, FieldError, FormMessage, NativeSelect } from "@/components/form";
@@ -18,7 +17,7 @@ import { cancelSubscriptionAction, deleteSubscriptionAction, renewSubscriptionAc
 export type SubscriptionValues = {
   id: string; name: string; category: SubscriptionCategory; plan: string | null; accountEmail: string | null; website: string | null;
   purchasedOn: string | null; renewsOn: string | null; cycle: BillingCycle; autoRenew: boolean; cost: number | null; currency: SubscriptionCurrency;
-  cardName: string | null; cardLast4: string | null; notes: string | null; cancelled: boolean;
+  cardName: string | null; cardLast4: string | null; cancelled: boolean;
 };
 
 function SubscriptionForm({ item, onSaved }: { item?: SubscriptionValues; onSaved: () => void }) {
@@ -70,11 +69,6 @@ function SubscriptionForm({ item, onSaved }: { item?: SubscriptionValues; onSave
       <Field label="Website" name="website" maxLength={200} defaultValue={item?.website ?? ""} placeholder="hostinger.com" errors={fe?.website} />
       <Field label="Card used" name="cardName" maxLength={80} defaultValue={item?.cardName ?? ""} placeholder="e.g. Lloyds Visa" errors={fe?.cardName} />
       <Field label="Card: last 4 digits" name="cardLast4" inputMode="numeric" maxLength={4} pattern="\d{4}" title="4 digits" autoComplete="off" defaultValue={item?.cardLast4 ?? ""} errors={fe?.cardLast4} hint="Never the full card number" />
-      <div className="grid gap-1.5 sm:col-span-2">
-        <Label htmlFor="f-notes">Notes</Label>
-        <Textarea id="f-notes" name="notes" rows={2} maxLength={1000} defaultValue={item?.notes ?? ""} placeholder="Please do not write passwords here" />
-        <FieldError errors={fe?.notes} />
-      </div>
       <div className="sm:col-span-2">
         <Button type="submit" disabled={pending}>{pending && <Loader2 className="size-4 animate-spin" />}{item ? "Save" : "Add service"}</Button>
       </div>

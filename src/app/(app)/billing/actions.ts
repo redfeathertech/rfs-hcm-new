@@ -28,7 +28,6 @@ const schema = z.object({
   currency: z.enum(SUBSCRIPTION_CURRENCIES),
   cardName: text(80),
   cardLast4: z.preprocess(blank, z.string().trim().regex(/^\d{4}$/, "Only the last 4 digits.").optional()),
-  notes: text(1000),
 });
 
 // The bell and menu badge live in the layout, so the whole layout is refreshed.

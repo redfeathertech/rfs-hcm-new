@@ -11,12 +11,12 @@ import {
 
 export type SubscriptionInput = {
   name: string; category: SubscriptionCategory; plan?: string; accountEmail?: string; website?: string; purchasedOn?: string; renewsOn?: string;
-  cycle: BillingCycle; autoRenew: boolean; cost?: number; currency: SubscriptionCurrency; cardName?: string; cardLast4?: string; notes?: string;
+  cycle: BillingCycle; autoRenew: boolean; cost?: number; currency: SubscriptionCurrency; cardName?: string; cardLast4?: string;
 };
 export type SubscriptionRow = {
   id: string; name: string; category: SubscriptionCategory; plan: string | null; accountEmail: string | null; website: string | null;
   purchasedOn: string | null; renewsOn: string | null; cycle: BillingCycle; autoRenew: boolean; cost: number | null; currency: SubscriptionCurrency;
-  cardName: string | null; cardLast4: string | null; notes: string | null; cancelled: boolean;
+  cardName: string | null; cardLast4: string | null; cancelled: boolean;
 };
 
 const oneOf = <T extends string>(list: readonly T[], v: string, fallback: T) => list.find((x) => x === v) ?? fallback;
@@ -31,7 +31,7 @@ export async function listSubscriptions(actor: Actor, cancelled = false): Promis
       id: r.id, name: r.name, category: oneOf(SUBSCRIPTION_CATEGORIES, r.category, "OTHER"), plan: r.plan, accountEmail: r.accountEmail, website: r.website,
       purchasedOn: iso(r.purchasedOn), renewsOn: iso(r.renewsOn), cycle: oneOf(BILLING_CYCLES, r.cycle, "OTHER"), autoRenew: r.autoRenew,
       cost: r.cost == null ? null : Number(r.cost), currency: oneOf(SUBSCRIPTION_CURRENCIES, r.currency, "USD"),
-      cardName: r.cardName, cardLast4: r.cardLast4, notes: r.notes, cancelled: !!r.cancelledAt,
+      cardName: r.cardName, cardLast4: r.cardLast4, cancelled: !!r.cancelledAt,
     }))
     .sort((a, b) => (a.renewsOn ?? "9999").localeCompare(b.renewsOn ?? "9999"));
 }
@@ -50,13 +50,13 @@ async function find(id: string) {
 
 export async function saveSubscription(actor: Actor, id: string | null, input: SubscriptionInput) {
   assertPermission(actor, "subscription.manage", "all");
-  if ([input.name, input.plan, input.cardName, input.notes].some(looksLikeCardNumber)) throw new AppError("Do not save a full card number here: the card's name and last 4 digits are enough.");
+  if ([input.name, input.plan, input.cardName].some(looksLikeCardNumber)) throw new AppError("Do not save a full card number here: the card's name and last 4 digits are enough.");
   if (input.purchasedOn && input.renewsOn && input.renewsOn < input.purchasedOn) throw new AppError("The renewal date cannot be before the purchase date.");
   const data = {
     name: input.name, category: input.category, plan: input.plan ?? null, accountEmail: input.accountEmail ?? null, website: input.website ?? null,
     purchasedOn: input.purchasedOn ? parseDateOnly(input.purchasedOn) : null, renewsOn: input.renewsOn ? parseDateOnly(input.renewsOn) : null,
     cycle: input.cycle, autoRenew: input.autoRenew, cost: input.cost ?? null, currency: input.currency,
-    cardName: input.cardName ?? null, cardLast4: input.cardLast4 ?? null, notes: input.notes ?? null,
+    cardName: input.cardName ?? null, cardLast4: input.cardLast4 ?? null,
   };
   const before = id ? await find(id) : undefined;
   const after = id ? await db.subscription.update({ where: { id }, data }) : await db.subscription.create({ data: { ...data, createdById: actor.userId } });
