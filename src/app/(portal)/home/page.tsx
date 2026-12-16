@@ -3,10 +3,8 @@ import { redirect } from "next/navigation";
 import { ArrowRight, ChartNoAxesCombined, CreditCard, Info, Network } from "lucide-react";
 import { navigationFor, type NavApp } from "@/components/app-shell/nav";
 import { Topbar } from "@/components/app-shell/topbar";
-import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { requireActor } from "@/server/auth/session";
-import { db } from "@/server/db";
 import { logoUrl } from "@/server/services/branding";
 import { notificationsFor } from "@/server/services/notifications";
 import { getCompany } from "@/server/services/organisation";
@@ -40,10 +38,9 @@ const MODULES: Module[] = [
 export default async function HomePage() {
   const actor = await requireActor();
   if (actor.roleKey !== "SUPER_ADMIN") redirect("/dashboard");
-  const [company, notifications, lastPunch] = await Promise.all([
+  const [company, notifications] = await Promise.all([
     getCompany(),
     notificationsFor(actor),
-    db.rawPunch.findFirst({ orderBy: { punchedAt: "desc" }, select: { punchedAt: true } }),
   ]);
   const sections = navigationFor(actor, notifications.navBadges, { hasOwnLoans: notifications.hasOwnLoans });
   const modules = MODULES.filter((m) => sections.some((s) => s.app === m.app));
@@ -85,7 +82,6 @@ export default async function HomePage() {
           <Info className="size-4 shrink-0" />
           <span>
             Logged in as <strong className="font-semibold text-foreground">{actor.roleName}</strong>
-            {lastPunch && <> · Attendance synced up to {formatDateTime(lastPunch.punchedAt)}</>}
           </span>
         </p>
       </main>
