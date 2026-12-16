@@ -10,7 +10,7 @@ export const CATEGORY_LABEL: Record<SubscriptionCategory, string> = {
 export const BILLING_CYCLES = ["MONTHLY", "QUARTERLY", "HALF_YEARLY", "YEARLY", "TWO_YEARLY", "FOUR_YEARLY", "OTHER"] as const;
 export type BillingCycle = (typeof BILLING_CYCLES)[number];
 export const CYCLE_LABEL: Record<BillingCycle, string> = {
-  MONTHLY: "Monthly", QUARTERLY: "Every 3 months", HALF_YEARLY: "Every 6 months", YEARLY: "Yearly", TWO_YEARLY: "Every 2 years", FOUR_YEARLY: "Every 4 years", OTHER: "Other / one-off",
+  MONTHLY: "Monthly", QUARTERLY: "3 months", HALF_YEARLY: "6 months", YEARLY: "1 year", TWO_YEARLY: "2 years", FOUR_YEARLY: "4 years", OTHER: "Other / one-off",
 };
 const CYCLE_MONTHS: Record<BillingCycle, number | null> = { MONTHLY: 1, QUARTERLY: 3, HALF_YEARLY: 6, YEARLY: 12, TWO_YEARLY: 24, FOUR_YEARLY: 48, OTHER: null };
 
