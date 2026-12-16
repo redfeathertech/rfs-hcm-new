@@ -130,6 +130,7 @@ export function Brand({ companyShortName, logoUrl }: { companyShortName: string;
       )}
       <span className="leading-tight">
         <span className="block text-sm font-semibold text-sidebar-accent-foreground">{companyShortName} HCM</span>
+        <span className="block whitespace-nowrap text-[11px] text-sidebar-foreground/60">Attendance · Sales · Billing</span>
       </span>
     </Link>
   );
