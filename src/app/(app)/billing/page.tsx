@@ -47,7 +47,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
             <ul className="grid gap-1">
               {due.map((r) => (
                 <li key={r.id}>
-                  <span className="font-medium text-foreground">{r.name}</span>: {renewalText(r.renewsOn, today)} ({day(r.renewsOn)}){card(r) && ` · card ${card(r)}`}{r.autoRenew && " · auto-renews"}
+                  <span className="font-medium text-foreground">{r.name}</span>: {renewalText(r.renewsOn, today)} ({day(r.renewsOn)}){card(r) && ` · card ${card(r)}`}
                 </li>
               ))}
             </ul>
