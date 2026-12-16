@@ -5,7 +5,7 @@ import { z } from "zod";
 import { requireActor } from "@/server/auth/session";
 import { formObject, runAction } from "@/server/action";
 import {
-  cancelInvoice, deleteDraft, duplicateInvoice, issueInvoice, markSent, PAYMENT_METHODS, recordPayment, reversePayment, saveClient,
+  cancelInvoice, deleteDraft, duplicateInvoice, issueInvoice, markPaid, markSent, PAYMENT_METHODS, recordPayment, reversePayment, saveClient,
   saveDraft, saveInvoiceSettings, setClientArchived,
 } from "@/server/services/invoices";
 import { SALE_CURRENCIES, SALES_DEPARTMENTS } from "@/core/sales/tracking";
@@ -108,6 +108,14 @@ export async function markSentAction(id: string, sent: boolean): Promise<ActionR
     await markSent(await requireActor(), id, sent);
     refresh(id);
     return { ok: true, message: sent ? "Marked as sent." : "Sent mark removed." };
+  });
+}
+
+export async function markPaidAction(id: string, paid: boolean): Promise<ActionResult> {
+  return runAction(async () => {
+    await markPaid(await requireActor(), id, paid);
+    refresh(id);
+    return { ok: true, message: paid ? "Marked as paid. Nothing was added to the Sales page." : "Paid mark removed." };
   });
 }
 

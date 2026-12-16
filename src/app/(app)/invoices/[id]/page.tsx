@@ -3,7 +3,7 @@ import { Download, ExternalLink } from "lucide-react";
 import { can, requirePagePermission } from "@/server/auth/session";
 import { companyOptions } from "@/server/services/invoice-companies";
 import { clientOptions, getInvoice, invoiceSalespeople, invoiceSettings, PAYMENT_METHODS, type InvoiceSnapshot } from "@/server/services/invoices";
-import { balanceOf, displayStatus } from "@/core/invoices/calc";
+import { balanceOf, displayStatus, toCents } from "@/core/invoices/calc";
 import { formatMoney, SALES_DEPARTMENT_LABEL } from "@/core/sales/tracking";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,7 +12,7 @@ import { PageHeader } from "@/components/common";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { todayInPKT, toDateOnlyString } from "@/lib/dates";
 import { cn } from "@/lib/utils";
-import { InvoiceActions, InvoiceEditor, RecordPaymentDialog, ReversePaymentButton } from "../invoice-client";
+import { InvoiceActions, InvoiceEditor, MarkPaidButton, RecordPaymentDialog, ReversePaymentButton } from "../invoice-client";
 import { InvoiceStatusBadge } from "../status";
 
 export const metadata = { title: "Invoice" };
@@ -32,6 +32,8 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   const snap = inv.snapshot as unknown as InvoiceSnapshot | null;
   const pdf = `/api/v1/invoices/${inv.id}/pdf`;
   const activePayments = inv.payments.filter((p) => !p.reversedAt);
+  // Set to Paid by hand: more is paid than the recorded payments add up to.
+  const markedPaid = toCents(paid) > toCents(activePayments.reduce((s, p) => s + n(p.amount), 0));
   const name = (id: string | null) => (id ? (inv.userNames[id] ?? "—") : "—");
 
   const isDraft = inv.status === "DRAFT";
@@ -59,6 +61,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
         </div>
         <div className="flex flex-wrap gap-2">
           {canPay && (inv.status === "ISSUED" || inv.status === "PARTIALLY_PAID") && <RecordPaymentDialog invoiceId={inv.id} balance={balance} currency={inv.currency} today={today} methods={PAYMENT_METHODS} />}
+          {canPay && (inv.status === "ISSUED" || inv.status === "PARTIALLY_PAID" || markedPaid) && <MarkPaidButton id={inv.id} marked={markedPaid} />}
           {canManage && <InvoiceActions id={inv.id} status={inv.status} number={inv.number} sent={!!inv.sentAt} total={total} currency={inv.currency} hasPayments={activePayments.length > 0} />}
         </div>
       </div>
@@ -137,7 +140,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
         <Card className="mt-6 gap-0 pb-0">
           <CardHeader className="pb-3"><CardTitle className="text-base">Payments</CardTitle></CardHeader>
           {inv.payments.length === 0 ? (
-            <CardContent className="pb-6 text-sm text-muted-foreground">No payments recorded yet. A payment is only recorded once the money has arrived.</CardContent>
+            <CardContent className="pb-6 text-sm text-muted-foreground">{markedPaid ? "Marked as paid by hand. No payment is recorded and nothing was added to the Sales page." : "No payments recorded yet. A payment is only recorded once the money has arrived."}</CardContent>
           ) : (
             <Table>
               <TableHeader>

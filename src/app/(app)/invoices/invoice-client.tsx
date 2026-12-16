@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Archive, ArchiveRestore, Ban, Copy, FileCheck2, Loader2, Mail, MailCheck, Pencil, Plus, Trash2, Undo2, Wallet, X } from "lucide-react";
+import { Archive, ArchiveRestore, Ban, CircleCheck, Copy, FileCheck2, Loader2, Mail, MailCheck, Pencil, Plus, Trash2, Undo2, Wallet, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,7 +15,7 @@ import { CURRENCY_SYMBOL, formatMoney, SALE_CURRENCIES, SALES_DEPARTMENT_LABEL, 
 import { addDaysIso } from "@/core/attendance/engine";
 import type { ActionResult } from "@/server/errors";
 import {
-  archiveClientAction, cancelInvoiceAction, deleteDraftAction, duplicateInvoiceAction, issueInvoiceAction, markSentAction, recordPaymentAction,
+  archiveClientAction, cancelInvoiceAction, deleteDraftAction, duplicateInvoiceAction, issueInvoiceAction, markPaidAction, markSentAction, recordPaymentAction,
   reversePaymentAction, saveClientAction, saveDraftAction,
 } from "./actions";
 
@@ -233,6 +233,16 @@ export function InvoiceActions({ id, status, number, sent, total, currency, hasP
         </Dialog>
       )}
     </div>
+  );
+}
+
+/** Status only: no payment record and no sale on the Sales page. */
+export function MarkPaidButton({ id, marked }: { id: string; marked: boolean }) {
+  const { pending, run } = useRun();
+  return (
+    <Button variant="outline" disabled={pending} title={marked ? undefined : "Changes the status only. Nothing is added to the Sales page."} onClick={() => run(() => markPaidAction(id, !marked))}>
+      <CircleCheck className="size-4" /> {marked ? "Paid ✓ (undo)" : "Mark as paid"}
+    </Button>
   );
 }
 

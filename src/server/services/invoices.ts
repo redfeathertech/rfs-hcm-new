@@ -366,6 +366,24 @@ export async function markSent(actor: Actor, id: string, sent: boolean) {
   await recordAudit({ actor, action: sent ? "invoice.sent" : "invoice.unsent", entityType: "Invoice", entityId: id });
 }
 
+/**
+ * Set an invoice to Paid by hand: status only. No payment is recorded and nothing is added to the Sales page.
+ * Undo goes back to what the recorded payments say.
+ */
+export async function markPaid(actor: Actor, id: string, paid: boolean) {
+  assertPermission(actor, "payment.record", "all");
+  const inv = await db.invoice.findUnique({ where: { id }, include: { payments: { where: { reversedAt: null }, select: { amount: true } } } });
+  if (!inv) throw new NotFoundError("Invoice not found.");
+  if (inv.status === "DRAFT" || inv.status === "CANCELLED") throw new AppError("Only issued invoices can be marked as paid.");
+  if (paid && inv.status === "PAID") throw new AppError("This invoice is already paid.");
+  const recorded = round2(inv.payments.reduce((s, p) => s + num(p.amount), 0));
+  if (!paid && toCents(num(inv.amountPaid)) <= toCents(recorded)) throw new AppError("This invoice was paid by recorded payments. Reverse the payment instead.");
+  const amountPaid = paid ? num(inv.total) : recorded;
+  const status = paid ? "PAID" : paymentStatus(inv.status, num(inv.total), recorded);
+  await db.invoice.update({ where: { id }, data: { amountPaid, status } });
+  await recordAudit({ actor, action: paid ? "invoice.mark_paid" : "invoice.unmark_paid", entityType: "Invoice", entityId: id, before: { status: inv.status, amountPaid: num(inv.amountPaid) }, after: { status, amountPaid } });
+}
+
 export async function cancelInvoice(actor: Actor, id: string, reason: string) {
   assertPermission(actor, "invoice.manage", "self");
   await assertInvoiceAccess(actor, id);
@@ -375,6 +393,7 @@ export async function cancelInvoice(actor: Actor, id: string, reason: string) {
   if (inv.status === "DRAFT") throw new AppError("A draft is deleted, not cancelled.");
   if (inv.status === "CANCELLED") throw new AppError("This invoice is already cancelled.");
   if (inv.payments.length) throw new AppError("Reverse the payments on this invoice before cancelling it.");
+  if (num(inv.amountPaid) > 0) throw new AppError("This invoice is marked as paid. Undo that before cancelling it.");
   await db.invoice.update({ where: { id }, data: { status: "CANCELLED", cancelledAt: new Date(), cancelReason: reason.trim().slice(0, 500) } });
   await recordAudit({ actor, action: "invoice.cancel", entityType: "Invoice", entityId: id, after: { number: inv.number, reason } });
 }
@@ -519,9 +538,10 @@ export async function recordPayment(actor: Actor, invoiceId: string, input: Paym
 export async function reversePayment(actor: Actor, paymentId: string, note: string) {
   assertPermission(actor, "payment.record", "all");
   if (note.trim().length < 3) throw new AppError("Give a reason for reversing the payment.");
-  const p = await db.invoicePayment.findUnique({ where: { id: paymentId }, include: { invoice: true } });
+  const p = await db.invoicePayment.findUnique({ where: { id: paymentId }, include: { invoice: { include: { payments: { where: { reversedAt: null }, select: { amount: true } } } } } });
   if (!p) throw new NotFoundError("Payment not found.");
   if (p.reversedAt) throw new AppError("This payment is already reversed.");
+  if (toCents(num(p.invoice.amountPaid)) > toCents(p.invoice.payments.reduce((s, x) => s + num(x.amount), 0))) throw new AppError("This invoice is marked as paid. Undo that before reversing a payment.");
   if (await isSalesMonthLocked(iso(p.paidOn))) throw new AppError("Sales for that month are locked. Unlock the month on the Sales page first.");
   const newPaid = round2(num(p.invoice.amountPaid) - num(p.amount));
   const status = paymentStatus(p.invoice.status, num(p.invoice.total), newPaid);
