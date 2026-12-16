@@ -4,6 +4,7 @@ import type { Actor } from "@/server/auth/session";
 import { pendingAttendanceRequestCount } from "@/server/services/attendance-requests";
 import { pendingLeaveCount } from "@/server/services/leave";
 import { ownLoanCount, pendingLoanCount } from "@/server/services/loans";
+import { dueSubscriptionCount } from "@/server/services/subscriptions";
 import { formatDate } from "@/lib/format";
 import { todayInPKT } from "@/lib/dates";
 
@@ -11,7 +12,7 @@ import { todayInPKT } from "@/lib/dates";
 const DECIDED_DAYS = 7;
 const MAX_DECIDED = 10;
 
-export type PendingGroup = { key: "attendance" | "leave" | "loans" | "followups" | "tasks" | "deadlines"; label: string; count: number; href: string };
+export type PendingGroup = { key: "attendance" | "leave" | "loans" | "followups" | "tasks" | "deadlines" | "subscriptions"; label: string; count: number; href: string };
 export type DecidedItem = { id: string; text: string; approved: boolean; holiday?: boolean; href: string; decidedAt: Date; unread: boolean };
 export type Notifications = {
   pending: PendingGroup[];
@@ -31,7 +32,7 @@ export async function notificationsFor(actor: Actor): Promise<Notifications> {
     ? { employeeId: actor.employeeId, status: { in: ["APPROVED", "REJECTED"] as ("APPROVED" | "REJECTED")[] }, decidedAt: { gte: since } }
     : null;
 
-  const [attendance, leave, loans, myAttendance, myLeave, ownLoans, me, newHolidays] = await Promise.all([
+  const [attendance, leave, loans, myAttendance, myLeave, ownLoans, me, newHolidays, subscriptions] = await Promise.all([
     pendingAttendanceRequestCount(actor),
     pendingLeaveCount(actor),
     pendingLoanCount(actor),
@@ -50,6 +51,7 @@ export async function notificationsFor(actor: Actor): Promise<Notifications> {
     db.user.findUnique({ where: { id: actor.userId }, select: { notificationsSeenAt: true } }),
     // Holidays announced in the last week that are still ahead: everyone is told.
     db.holiday.findMany({ where: { createdAt: { gte: since }, date: { gte: todayInPKT() } }, orderBy: { date: "asc" }, select: { id: true, date: true, name: true, createdAt: true } }),
+    dueSubscriptionCount(actor),
   ]);
   const seenAt = me?.notificationsSeenAt?.getTime() ?? 0;
 
@@ -58,6 +60,7 @@ export async function notificationsFor(actor: Actor): Promise<Notifications> {
       { key: "attendance", label: "Attendance requests waiting for approval", count: attendance, href: "/attendance/requests?view=approvals" },
       { key: "leave", label: "Leave requests waiting for approval", count: leave, href: "/leave?view=approvals" },
       { key: "loans", label: "Loan requests", count: loans, href: "/loans?view=pending" },
+      { key: "subscriptions", label: "Services to renew or already expired", count: subscriptions, href: "/billing" },
     ] satisfies PendingGroup[]
   ).filter((g) => g.count > 0);
 
@@ -82,7 +85,7 @@ export async function notificationsFor(actor: Actor): Promise<Notifications> {
     pending,
     decided,
     total: pending.reduce((s, g) => s + g.count, 0) + decided.filter((d) => d.unread).length,
-    navBadges: { "/attendance/requests": attendance, "/leave": leave, "/loans": loans },
+    navBadges: { "/attendance/requests": attendance, "/leave": leave, "/loans": loans, "/billing": subscriptions },
     hasOwnLoans: ownLoans > 0,
   };
 }

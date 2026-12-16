@@ -50,6 +50,8 @@ export const PERMISSIONS = {
   "invoice.manage": { group: "Billing", label: "Create, issue, send and cancel invoices (self = their own)", scopes: ["self", "all"] },
   "payment.record": { group: "Billing", label: "Record and reverse invoice payments", scopes: ["all"] },
   "invoice.settings": { group: "Billing", label: "Invoice settings: issuer details, numbering and bank details", scopes: ["all"] },
+  "subscription.read": { group: "Subscriptions", label: "View Billing: purchased services, renewal dates and cards used", scopes: ["all"] },
+  "subscription.manage": { group: "Subscriptions", label: "Add, edit, renew and delete purchased services", scopes: ["all"] },
   "report.read": { group: "Reports", label: "View and export reports", scopes: ["team", "department", "all"] },
   "settings.company": { group: "Administration", label: "Company settings", scopes: ["all"] },
   "settings.organisation": { group: "Administration", label: "Departments, designations, shifts", scopes: ["all"] },
@@ -127,7 +129,7 @@ export const SYSTEM_ROLES = {
       "employee.read:team", "salary.read:self", "bank.read:self",
       "attendance.read:team", "attendance.approve:team", "attendance.request:self", "leave.read:team", "leave.request:self",
       "leave.approve:team", "payslip.read:self", "report.read:team", "loan.read:team",
-      "document.read:self",
+      "document.read:self", "subscription.read:all", "subscription.manage:all",
     ],
   },
   MARKETING: {

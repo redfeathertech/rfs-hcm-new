@@ -4,13 +4,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Building2, CalendarCheck, CalendarDays, ClipboardList, Clock, Fingerprint, HandCoins, LayoutDashboard, Network, ReceiptText,
-  FileText, Contact, PartyPopper, BarChart3, CalendarClock, FolderKanban, Kanban, LayoutGrid, UserPlus, ScrollText, ShieldCheck, TrendingUp, UserCircle, UserCog, Users, Wallet,
+  CreditCard, FileText, Contact, PartyPopper, BarChart3, CalendarClock, FolderKanban, Kanban, LayoutGrid, UserPlus, ScrollText, ShieldCheck, TrendingUp, UserCircle, UserCog, Users, Wallet,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { NavApp, NavIcon, NavSection } from "./nav";
 
 const SALES_PATHS = ["/sales", "/invoices", "/clients", "/settings/invoicing"];
-export const appOf = (path: string): NavApp => (SALES_PATHS.some((p) => path === p || path.startsWith(`${p}/`)) ? "sales" : "hcm");
+const under = (path: string, p: string) => path === p || path.startsWith(`${p}/`);
+export const appOf = (path: string): NavApp => (under(path, "/billing") ? "billing" : SALES_PATHS.some((p) => under(path, p)) ? "sales" : "hcm");
 
 const ICONS: Record<NavIcon, React.ComponentType<{ className?: string }>> = {
   dashboard: LayoutDashboard,
@@ -39,25 +40,26 @@ const ICONS: Record<NavIcon, React.ComponentType<{ className?: string }>> = {
   followups: CalendarClock,
   projects: FolderKanban,
   crmreports: BarChart3,
+  subscriptions: CreditCard,
 };
 
 export function SidebarNav({ sections, onNavigate }: { sections: NavSection[]; onNavigate?: () => void }) {
   const pathname = usePathname();
   const app = appOf(pathname);
-  const hasSales = sections.some((s) => s.app === "sales");
   // Each app tab opens the first page this user has in that app (Finance has no Dashboard, so HCM opens Payroll).
   const firstHref = (a: string, fallback: string) => sections.find((s) => s.app === a)?.items[0]?.href ?? fallback;
-  const hcmHref = firstHref("hcm", "/dashboard");
-  const salesHref = firstHref("sales", "/sales");
+  const tabs = ([["hcm", "HCM", "/dashboard"], ["sales", "Sales", "/sales"], ["billing", "Billing", "/billing"]] as const)
+    .filter(([key]) => key === "hcm" || sections.some((s) => s.app === key))
+    .map(([key, label, fallback]) => ({ key, label, href: firstHref(key, fallback) }));
   sections = sections.filter((s) => s.app === app);
   const matches = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
   // The most specific item wins: /attendance/requests highlights "Attendance requests", not "Attendance".
   const activeHref = sections.flatMap((s) => s.items).filter((i) => matches(i.href)).sort((a, b) => b.href.length - a.href.length)[0]?.href;
   return (
     <nav className="flex flex-col gap-6 px-3 py-4" aria-label="Main">
-      {hasSales && (
-        <div className="grid grid-cols-2 gap-1 rounded-lg bg-sidebar-accent p-1" role="tablist" aria-label="App">
-          {([["hcm", "HCM", hcmHref], ["sales", "Sales", salesHref]] as const).map(([key, label, href]) => (
+      {tabs.length > 1 && (
+        <div className="grid auto-cols-fr grid-flow-col gap-1 rounded-lg bg-sidebar-accent p-1" role="tablist" aria-label="App">
+          {tabs.map(({ key, label, href }) => (
             <Link key={key} href={href} onClick={onNavigate} role="tab" aria-selected={app === key}
               className={cn("rounded-md px-3 py-1.5 text-center text-sm font-semibold transition-colors", app === key ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-sm" : "text-sidebar-foreground/70 hover:text-sidebar-foreground")}>
               {label}

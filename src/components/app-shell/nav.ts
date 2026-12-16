@@ -3,11 +3,11 @@ import { hasScope, type Permission, type Scope } from "@/server/auth/permissions
 
 export type NavIcon =
   | "dashboard" | "employees" | "profile" | "attendance" | "leave" | "payroll" | "payslips" | "reports"
-  | "devices" | "company" | "organisation" | "shifts" | "users" | "roles" | "audit" | "holidays" | "loans" | "sales" | "invoices" | "clients" | "crm" | "leads" | "pipeline" | "followups" | "projects" | "crmreports";
+  | "devices" | "company" | "organisation" | "shifts" | "users" | "roles" | "audit" | "holidays" | "loans" | "sales" | "invoices" | "clients" | "crm" | "leads" | "pipeline" | "followups" | "projects" | "crmreports" | "subscriptions";
 
 /** `badge`: pending items waiting for the actor (shown as a pill). */
 export type NavItem = { href: string; label: string; icon: NavIcon; soon?: boolean; badge?: number };
-export type NavApp = "hcm" | "sales";
+export type NavApp = "hcm" | "sales" | "billing";
 export type NavSection = { title: string; app: NavApp; items: NavItem[] };
 
 type Grant = { permission: Permission; scope?: Scope };
@@ -56,6 +56,11 @@ const SECTIONS: { title: string; app?: NavApp; hiddenForRoles?: string[]; items:
       { href: "/clients", label: "Clients", icon: "clients", permission: "client.read", scope: "self" },
       { href: "/settings/invoicing", label: "Invoice settings", icon: "company", permission: "invoice.settings", scope: "all" },
     ],
+  },
+  {
+    title: "Billing",
+    app: "billing",
+    items: [{ href: "/billing", label: "Subscriptions & renewals", icon: "subscriptions", permission: "subscription.read", scope: "all" }],
   },
   {
     title: "Administration",
