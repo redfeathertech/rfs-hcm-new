@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Field, FieldError, FormMessage, NativeSelect } from "@/components/form";
 import {
-  BILLING_CYCLES, CATEGORY_LABEL, CYCLE_LABEL, SUBSCRIPTION_CATEGORIES, SUBSCRIPTION_CURRENCIES, type BillingCycle, type SubscriptionCategory, type SubscriptionCurrency,
+  BILLING_CYCLES, CATEGORY_LABEL, CYCLE_LABEL, REMIND_DAYS, SUBSCRIPTION_CATEGORIES, SUBSCRIPTION_CURRENCIES, type BillingCycle, type SubscriptionCategory, type SubscriptionCurrency,
 } from "@/core/subscriptions";
 import type { ActionResult } from "@/server/errors";
 import { cancelSubscriptionAction, deleteSubscriptionAction, renewSubscriptionAction, saveSubscriptionAction } from "./actions";
@@ -49,7 +49,7 @@ function SubscriptionForm({ item, onSaved }: { item?: SubscriptionValues; onSave
       <Field label="Plan / details" name="plan" maxLength={160} defaultValue={item?.plan ?? ""} placeholder="e.g. Business hosting, 3 SIMs" errors={fe?.plan} />
       <Field label="Bought with email" name="accountEmail" type="email" maxLength={160} defaultValue={item?.accountEmail ?? ""} errors={fe?.accountEmail} />
       <Field label="Purchase date" name="purchasedOn" type="date" defaultValue={item?.purchasedOn ?? ""} errors={fe?.purchasedOn} />
-      <Field label="Expiry / renewal date" name="renewsOn" type="date" defaultValue={item?.renewsOn ?? ""} errors={fe?.renewsOn} hint="Reminders start 14 days before" />
+      <Field label="Expiry / renewal date" name="renewsOn" type="date" defaultValue={item?.renewsOn ?? ""} errors={fe?.renewsOn} hint={`Reminders start ${REMIND_DAYS} days before`} />
       <Field label="Billed" name="cycle">
         <NativeSelect id="f-cycle" name="cycle" defaultValue={item?.cycle ?? "MONTHLY"}>{BILLING_CYCLES.map((c) => <option key={c} value={c}>{CYCLE_LABEL[c]}</option>)}</NativeSelect>
       </Field>

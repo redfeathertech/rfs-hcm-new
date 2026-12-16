@@ -18,7 +18,7 @@ export const SUBSCRIPTION_CURRENCIES = ["USD", "GBP", "EUR", "PKR"] as const;
 export type SubscriptionCurrency = (typeof SUBSCRIPTION_CURRENCIES)[number];
 
 /** Reminders (bell and Billing page) start this many days before the renewal date. */
-export const REMIND_DAYS = 14;
+export const REMIND_DAYS = 3;
 
 const ms = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
 

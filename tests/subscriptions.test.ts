@@ -5,9 +5,9 @@ import { hasScope, SYSTEM_ROLES } from "@/server/auth/permissions";
 const today = "2026-12-16";
 
 describe("renewal state", () => {
-  it("reminds from 14 days before, through the day itself, then expires", () => {
-    expect(renewalState("2026-12-31", today)).toBe("OK");
-    expect(renewalState("2026-12-30", today)).toBe("DUE_SOON");
+  it("reminds from 3 days before, through the day itself, then expires", () => {
+    expect(renewalState("2026-12-20", today)).toBe("OK");
+    expect(renewalState("2026-12-19", today)).toBe("DUE_SOON");
     expect(renewalState(today, today)).toBe("DUE_SOON");
     expect(renewalState("2026-12-15", today)).toBe("EXPIRED");
     expect(renewalState(null, today)).toBe("NO_DATE");
