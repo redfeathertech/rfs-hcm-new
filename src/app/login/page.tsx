@@ -8,7 +8,7 @@ import { LoginForm } from "./login-form";
 export const metadata: Metadata = { title: "Sign in" };
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
-  if (await getActor()) redirect("/");
+  if (await getActor()) redirect("/dashboard");
   const [{ next }, company] = await Promise.all([searchParams, getCompany()]);
 
   return (

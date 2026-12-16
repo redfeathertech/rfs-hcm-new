@@ -13,9 +13,9 @@ const loginSchema = z.object({
   next: z.string().optional(),
 });
 
-/** Only allow same-site relative redirects after sign-in. "/" picks the start page for the role. */
+/** Only allow same-site relative redirects after sign-in. */
 function safeNext(next: string | undefined): string {
-  return next && next !== "/dashboard" && next.startsWith("/") && !next.startsWith("//") ? next : "/";
+  return next && next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard";
 }
 
 export async function loginAction(_prev: ActionResult | null, fd: FormData): Promise<ActionResult> {

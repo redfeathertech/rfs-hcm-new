@@ -19,8 +19,6 @@ import type { Notifications } from "@/server/services/notifications";
 import { markNotificationsSeenAction } from "./notification-actions";
 
 type Props = {
-  /** Logo and name in the bar itself, for pages without the sidebar. */
-  showBrand?: boolean;
   sections: NavSection[];
   notifications: Notifications;
   companyShortName: string;
@@ -28,7 +26,7 @@ type Props = {
   user: { displayName: string; roleName: string; email: string | null; hasProfile: boolean };
 };
 
-export function Topbar({ showBrand, sections, notifications, companyShortName, logoUrl, user }: Props) {
+export function Topbar({ sections, notifications, companyShortName, logoUrl, user }: Props) {
   const [open, setOpen] = useState(false);
   const { setTheme } = useTheme();
 
@@ -45,18 +43,6 @@ export function Topbar({ showBrand, sections, notifications, companyShortName, l
         </SheetContent>
       </Sheet>
 
-      {showBrand && (
-        <Link href="/" className="mr-6 hidden items-center gap-3 lg:flex">
-          {logoUrl && (
-            // eslint-disable-next-line @next/next/no-img-element -- small uploaded logo served by our own API
-            <img src={logoUrl} alt="" className="size-9 shrink-0 rounded-full bg-white object-cover ring-1 ring-border" />
-          )}
-          <span className="leading-tight">
-            <span className="block text-sm font-semibold">{companyShortName}</span>
-            <span className="block text-[11px] text-muted-foreground">HCM · Sales · Billing</span>
-          </span>
-        </Link>
-      )}
       <div className="min-w-0 flex-1"><GlobalSearch sections={sections} /></div>
       <div className="ml-auto flex items-center gap-2">
         <NotificationsBell notifications={notifications} />
