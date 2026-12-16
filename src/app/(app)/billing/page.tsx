@@ -64,37 +64,44 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
             <TableHeader>
               <TableRow>
                 <TableHead>Service</TableHead>
-                <TableHead className="hidden md:table-cell">Bought with</TableHead>
-                <TableHead className="hidden lg:table-cell">Purchased</TableHead>
-                <TableHead>Expiry / renewal</TableHead>
-                <TableHead className="hidden sm:table-cell">Card</TableHead>
-                <TableHead className="hidden text-right sm:table-cell">Cost</TableHead>
+                <TableHead>Type</TableHead>
+                <TableHead>Plan</TableHead>
+                <TableHead>Email</TableHead>
+                <TableHead>Bought on</TableHead>
+                <TableHead>Renews on</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Billed</TableHead>
+                <TableHead className="text-right">Cost</TableHead>
+                <TableHead>Card</TableHead>
+                <TableHead>Renewal</TableHead>
                 {canManage && <TableHead />}
               </TableRow>
             </TableHeader>
             <TableBody>
               {rows.map(({ state, ...r }) => (
                 <TableRow key={r.id}>
-                  <TableCell className="max-w-64 whitespace-normal">
-                    <span className="font-medium">{r.name}</span>
-                    <span className="block text-xs text-muted-foreground">{[CATEGORY_LABEL[r.category], r.plan].filter(Boolean).join(" · ")}</span>
-                    {r.accountEmail && <span className="block break-all text-xs text-muted-foreground md:hidden">{r.accountEmail}</span>}
-                    {r.notes && <span className="block text-xs text-muted-foreground">{r.notes}</span>}
+                  <TableCell className="min-w-28 whitespace-normal font-medium">
+                    {r.name}
+                    {r.website && <span className="block text-xs font-normal text-muted-foreground">{r.website}</span>}
                   </TableCell>
-                  <TableCell className="hidden text-sm md:table-cell">{r.accountEmail ?? "—"}{r.website && <span className="block text-xs text-muted-foreground">{r.website}</span>}</TableCell>
-                  <TableCell className="hidden tabular-nums lg:table-cell">{day(r.purchasedOn)}</TableCell>
+                  <TableCell>{CATEGORY_LABEL[r.category]}</TableCell>
+                  <TableCell className="min-w-28 whitespace-normal">{r.plan ?? "—"}</TableCell>
+                  <TableCell>{r.accountEmail ?? "—"}</TableCell>
+                  <TableCell className="tabular-nums">{day(r.purchasedOn)}</TableCell>
+                  <TableCell className="tabular-nums">{day(r.renewsOn)}</TableCell>
                   <TableCell>
-                    {r.renewsOn && <span className="block tabular-nums">{day(r.renewsOn)}</span>}
                     <span className={cn("inline-flex rounded-full px-2 py-0.5 text-xs font-medium", r.cancelled ? STATE_STYLE.NO_DATE : STATE_STYLE[state])}>{r.cancelled ? "No longer used" : renewalText(r.renewsOn, today)}</span>
                   </TableCell>
-                  <TableCell className="hidden sm:table-cell">
-                    {card(r) ? <span className="inline-flex items-center gap-1.5"><CreditCard className="size-3.5 text-muted-foreground" />{card(r)}</span> : "—"}
-                    {r.autoRenew && <span className="block text-xs text-muted-foreground">Auto-renews</span>}
-                  </TableCell>
-                  <TableCell className="hidden text-right tabular-nums sm:table-cell">
+                  <TableCell>{CYCLE_LABEL[r.cycle]}</TableCell>
+                  <TableCell className="text-right tabular-nums">
                     {r.cost == null ? "—" : `${r.currency} ${r.cost.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
-                    <span className="block text-xs text-muted-foreground">{CYCLE_LABEL[r.cycle]}</span>
                   </TableCell>
+                  <TableCell className="max-w-40 whitespace-normal">
+                    {!card(r) && "—"}
+                    {r.cardLast4 && <span className="flex items-center gap-1.5 tabular-nums"><CreditCard className="size-3.5 text-muted-foreground" />•••• {r.cardLast4}</span>}
+                    {r.cardName && <span className="block text-xs text-muted-foreground">{r.cardName}</span>}
+                  </TableCell>
+                  <TableCell>{r.autoRenew ? "Automatic" : "By hand"}</TableCell>
                   {canManage && (
                     <TableCell>
                       <SubscriptionActions item={r} due={state === "EXPIRED" || state === "DUE_SOON"} nextDate={r.renewsOn && nextRenewal(r.renewsOn, r.cycle, today)} />
