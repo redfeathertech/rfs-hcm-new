@@ -5,7 +5,7 @@ import { z } from "zod";
 import { requireActor } from "@/server/auth/session";
 import { formObject, runAction } from "@/server/action";
 import { deleteSubscription, renewSubscription, saveSubscription, setSubscriptionCancelled } from "@/server/services/subscriptions";
-import { BILLING_CYCLES, SUBSCRIPTION_CATEGORIES, SUBSCRIPTION_CURRENCIES } from "@/core/subscriptions";
+import { BILLING_CYCLES, SUBSCRIPTION_CURRENCIES, TYPE_MAX } from "@/core/subscriptions";
 import { parseDateOnly } from "@/lib/dates";
 import { formatDate } from "@/lib/format";
 import type { ActionResult } from "@/server/errors";
@@ -16,7 +16,7 @@ const date = z.preprocess(blank, z.iso.date("Choose a valid date.").optional());
 
 const schema = z.object({
   name: z.string().trim().min(1, "Enter what was bought.").max(120),
-  category: z.enum(SUBSCRIPTION_CATEGORIES),
+  category: z.string().trim().min(1, "Write what it is used for, e.g. Cold email.").max(TYPE_MAX, `At most ${TYPE_MAX} letters.`),
   plan: text(160),
   accountEmail: z.preprocess(blank, z.email("Enter a valid email.").max(160).optional()),
   website: text(200),

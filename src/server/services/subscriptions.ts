@@ -7,16 +7,16 @@ import { addDays, parseDateOnly, todayInPKT, toDateOnlyString } from "@/lib/date
 import { addRows, addSheet, companyName, newWorkbook, toFile, type Column, type ReportFile } from "@/server/services/reports";
 import { formatDate } from "@/lib/format";
 import {
-  BILLING_CYCLES, CATEGORY_LABEL, CYCLE_LABEL, looksLikeCardNumber, nextRenewal, renewalText, REMIND_DAYS, SUBSCRIPTION_CATEGORIES, SUBSCRIPTION_CURRENCIES,
-  type BillingCycle, type SubscriptionCategory, type SubscriptionCurrency,
+  BILLING_CYCLES, CYCLE_LABEL, looksLikeCardNumber, nextRenewal, renewalText, REMIND_DAYS, SUBSCRIPTION_CURRENCIES, typeLabel,
+  type BillingCycle, type SubscriptionCurrency,
 } from "@/core/subscriptions";
 
 export type SubscriptionInput = {
-  name: string; category: SubscriptionCategory; plan?: string; accountEmail?: string; website?: string; purchasedOn?: string; renewsOn?: string;
+  name: string; category: string; plan?: string; accountEmail?: string; website?: string; purchasedOn?: string; renewsOn?: string;
   cycle: BillingCycle; autoRenew: boolean; cost?: number; currency: SubscriptionCurrency; cardName?: string; cardLast4?: string;
 };
 export type SubscriptionRow = {
-  id: string; name: string; category: SubscriptionCategory; plan: string | null; accountEmail: string | null; website: string | null;
+  id: string; name: string; category: string; plan: string | null; accountEmail: string | null; website: string | null;
   purchasedOn: string | null; renewsOn: string | null; cycle: BillingCycle; autoRenew: boolean; cost: number | null; currency: SubscriptionCurrency;
   cardName: string | null; cardLast4: string | null; cancelled: boolean;
 };
@@ -30,7 +30,7 @@ export async function listSubscriptions(actor: Actor, cancelled = false): Promis
   const rows = await db.subscription.findMany({ where: { cancelledAt: cancelled ? { not: null } : null }, orderBy: { name: "asc" } });
   return rows
     .map((r) => ({
-      id: r.id, name: r.name, category: oneOf(SUBSCRIPTION_CATEGORIES, r.category, "OTHER"), plan: r.plan, accountEmail: r.accountEmail, website: r.website,
+      id: r.id, name: r.name, category: typeLabel(r.category), plan: r.plan, accountEmail: r.accountEmail, website: r.website,
       purchasedOn: iso(r.purchasedOn), renewsOn: iso(r.renewsOn), cycle: oneOf(BILLING_CYCLES, r.cycle, "OTHER"), autoRenew: r.autoRenew,
       cost: r.cost == null ? null : Number(r.cost), currency: oneOf(SUBSCRIPTION_CURRENCIES, r.currency, "USD"),
       cardName: r.cardName, cardLast4: r.cardLast4, cancelled: !!r.cancelledAt,
@@ -115,7 +115,7 @@ export async function subscriptionsWorkbook(actor: Actor): Promise<ReportFile> {
   const today = toDateOnlyString(todayInPKT());
   const date = (d: string | null) => (d ? parseDateOnly(d) : null);
   const rows = [...inUse, ...unused].map((r) => ({
-    name: r.name, plan: r.plan ?? "", type: CATEGORY_LABEL[r.category], email: r.accountEmail ?? "", website: r.website ?? "",
+    name: r.name, plan: r.plan ?? "", type: r.category, email: r.accountEmail ?? "", website: r.website ?? "",
     purchasedOn: date(r.purchasedOn), renewsOn: date(r.renewsOn),
     remaining: r.cancelled ? "No longer used" : r.renewsOn ? renewalText(r.renewsOn, today) : "",
     cycle: CYCLE_LABEL[r.cycle], cost: r.cost, currency: r.currency,

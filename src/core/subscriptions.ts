@@ -1,11 +1,16 @@
 // Things the company buys and has to renew (hosting, chat tools, phone lines, SIMs): billing cycles and renewal dates.
 // Dates are calendar dates ("YYYY-MM-DD"). Only a card's name and last 4 digits are ever kept.
 
-export const SUBSCRIPTION_CATEGORIES = ["HOSTING", "DOMAIN", "SOFTWARE", "PHONE", "ADVERTISING", "OTHER"] as const;
-export type SubscriptionCategory = (typeof SUBSCRIPTION_CATEGORIES)[number];
-export const CATEGORY_LABEL: Record<SubscriptionCategory, string> = {
+/** Type: what the service is used for, in a word or two ("Cold email", "Hosting"). Stored as typed (column "category"). */
+export const TYPE_MAX = 20;
+export const TYPE_SUGGESTIONS = [
+  "Hosting", "Domain", "Cold email", "Live chat", "CRM", "AI assistant", "Phone lines", "eSIM", "Lead data", "File storage", "Video editing", "Design", "Advertising",
+];
+// Entries made before Type was free text hold one of these codes.
+const OLD_TYPE_LABEL: Record<string, string> = {
   HOSTING: "Hosting", DOMAIN: "Domain", SOFTWARE: "Software / tool", PHONE: "Phone / SIM", ADVERTISING: "Advertising", OTHER: "Other",
 };
+export const typeLabel = (category: string): string => OLD_TYPE_LABEL[category] ?? category;
 
 export const BILLING_CYCLES = ["MONTHLY", "QUARTERLY", "HALF_YEARLY", "YEARLY", "TWO_YEARLY", "FOUR_YEARLY", "OTHER"] as const;
 export type BillingCycle = (typeof BILLING_CYCLES)[number];
@@ -76,11 +81,18 @@ export function looksLikeCardNumber(text: string | null | undefined): boolean {
   });
 }
 
+/** Billing filter next to the search. Yearly also takes 2- and 4-year plans. */
+export const CYCLE_FILTERS = { monthly: "Monthly", yearly: "Yearly" } as const;
+export type CycleFilter = keyof typeof CYCLE_FILTERS;
+const FILTER_CYCLES: Record<CycleFilter, readonly BillingCycle[]> = { monthly: ["MONTHLY"], yearly: ["YEARLY", "TWO_YEARLY", "FOUR_YEARLY"] };
+export const asCycleFilter = (v: unknown): CycleFilter | null => (v === "monthly" || v === "yearly" ? v : null);
+export const matchesCycle = (cycle: BillingCycle, filter: CycleFilter | null): boolean => !filter || FILTER_CYCLES[filter].includes(cycle);
+
 /** Billing search: every word typed has to appear somewhere in the service's name, plan, type, email, website or card. */
 export function matchesSearch(
-  s: { name: string; plan: string | null; category: SubscriptionCategory; accountEmail: string | null; website: string | null; cardName: string | null; cardLast4: string | null },
+  s: { name: string; plan: string | null; category: string; accountEmail: string | null; website: string | null; cardName: string | null; cardLast4: string | null },
   q: string,
 ): boolean {
-  const text = [s.name, s.plan, CATEGORY_LABEL[s.category], s.accountEmail, s.website, s.cardName, s.cardLast4].filter(Boolean).join(" ").toLowerCase();
+  const text = [s.name, s.plan, typeLabel(s.category), s.accountEmail, s.website, s.cardName, s.cardLast4].filter(Boolean).join(" ").toLowerCase();
   return q.toLowerCase().split(/\s+/).every((word) => text.includes(word));
 }

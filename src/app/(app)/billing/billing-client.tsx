@@ -9,13 +9,13 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Field, FieldError, FormMessage, NativeSelect } from "@/components/form";
 import {
-  BILLING_CYCLES, CATEGORY_LABEL, CYCLE_LABEL, REMIND_DAYS, SUBSCRIPTION_CATEGORIES, SUBSCRIPTION_CURRENCIES, type BillingCycle, type SubscriptionCategory, type SubscriptionCurrency,
+  BILLING_CYCLES, CYCLE_LABEL, REMIND_DAYS, SUBSCRIPTION_CURRENCIES, TYPE_MAX, TYPE_SUGGESTIONS, typeLabel, type BillingCycle, type SubscriptionCurrency,
 } from "@/core/subscriptions";
 import type { ActionResult } from "@/server/errors";
 import { cancelSubscriptionAction, deleteSubscriptionAction, renewSubscriptionAction, saveSubscriptionAction } from "./actions";
 
 export type SubscriptionValues = {
-  id: string; name: string; category: SubscriptionCategory; plan: string | null; accountEmail: string | null; website: string | null;
+  id: string; name: string; category: string; plan: string | null; accountEmail: string | null; website: string | null;
   purchasedOn: string | null; renewsOn: string | null; cycle: BillingCycle; autoRenew: boolean; cost: number | null; currency: SubscriptionCurrency;
   cardName: string | null; cardLast4: string | null; cancelled: boolean;
 };
@@ -42,9 +42,8 @@ function SubscriptionForm({ item, onSaved }: { item?: SubscriptionValues; onSave
     >
       {state && !state.ok && <div className="sm:col-span-2"><FormMessage state={state} /></div>}
       <Field label="Service" name="name" required maxLength={120} defaultValue={item?.name} placeholder="e.g. Hostinger" errors={fe?.name} />
-      <Field label="Type" name="category">
-        <NativeSelect id="f-category" name="category" defaultValue={item?.category ?? "SOFTWARE"}>{SUBSCRIPTION_CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>)}</NativeSelect>
-      </Field>
+      <Field label="Type" name="category" required maxLength={TYPE_MAX} list="billing-types" autoComplete="off" defaultValue={item ? typeLabel(item.category) : ""} placeholder="e.g. Cold email" hint="What it is used for, in 1–2 words" errors={fe?.category} />
+      <datalist id="billing-types">{TYPE_SUGGESTIONS.map((t) => <option key={t} value={t} />)}</datalist>
       <Field label="Plan / details" name="plan" maxLength={160} defaultValue={item?.plan ?? ""} placeholder="e.g. Business hosting, 3 SIMs" errors={fe?.plan} />
       <Field label="Bought with email" name="accountEmail" type="email" maxLength={160} defaultValue={item?.accountEmail ?? ""} errors={fe?.accountEmail} />
       <Field label="Purchase date" name="purchasedOn" type="date" defaultValue={item?.purchasedOn ?? ""} errors={fe?.purchasedOn} />

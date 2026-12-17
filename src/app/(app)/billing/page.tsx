@@ -2,7 +2,7 @@ import Link from "next/link";
 import { BellRing, Download } from "lucide-react";
 import { can, requirePagePermission } from "@/server/auth/session";
 import { listSubscriptions } from "@/server/services/subscriptions";
-import { CATEGORY_LABEL, CYCLE_LABEL, matchesSearch, nextRenewal, renewalState, renewalText, type RenewalState } from "@/core/subscriptions";
+import { asCycleFilter, CYCLE_FILTERS, CYCLE_LABEL, matchesCycle, matchesSearch, nextRenewal, renewalState, renewalText, type RenewalState } from "@/core/subscriptions";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -25,7 +25,7 @@ const STATE_STYLE: Record<RenewalState, string> = {
 const none = <span className="text-muted-foreground/60">—</span>;
 const day = (iso: string | null) => (iso ? formatDate(parseDateOnly(iso)) : "—");
 
-export default async function BillingPage({ searchParams }: { searchParams: Promise<{ view?: string; q?: string }> }) {
+export default async function BillingPage({ searchParams }: { searchParams: Promise<{ view?: string; q?: string; cycle?: string }> }) {
   const actor = await requirePagePermission("subscription.read", "all");
   const canManage = can(actor, "subscription.manage", "all");
   const sp = await searchParams;
@@ -33,7 +33,8 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 80) : "";
   const today = toDateOnlyString(todayInPKT());
   const all = (await listSubscriptions(actor, unused)).map((r) => ({ ...r, state: renewalState(r.renewsOn, today) }));
-  const rows = all.filter((r) => matchesSearch(r, q));
+  const cycle = asCycleFilter(sp.cycle);
+  const rows = all.filter((r) => matchesSearch(r, q) && matchesCycle(r.cycle, cycle));
   // The reminder covers every service, whatever is searched for.
   const due = unused ? [] : all.filter((r) => r.state === "EXPIRED" || r.state === "DUE_SOON");
   const card = (r: { cardName: string | null; cardLast4: string | null }) => [r.cardName, r.cardLast4 && `•••• ${r.cardLast4}`].filter(Boolean).join(" ");
@@ -66,11 +67,11 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
         </Alert>
       )}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <BillingSearch key={unused ? "unused" : "used"} q={q} unused={unused} />
+        <BillingSearch key={unused ? "unused" : "used"} q={q} unused={unused} cycle={cycle} />
         <Link href={unused ? "/billing" : "/billing?view=unused"} className="text-sm text-muted-foreground underline">{unused ? "Show services in use" : "Show no longer used"}</Link>
       </div>
       {rows.length === 0 ? (
-        <EmptyState title={q ? `No service matches “${q}”` : unused ? "Nothing here" : "No services yet"} description={q || unused ? undefined : "Add hosting, domains, chat tools, phone lines and anything else that has to be renewed."} />
+        <EmptyState title={q ? `No service matches “${q}”` : cycle ? `No ${CYCLE_FILTERS[cycle].toLowerCase()} services` : unused ? "Nothing here" : "No services yet"} description={q || unused ? undefined : "Add hosting, domains, chat tools, phone lines and anything else that has to be renewed."} />
       ) : (
         <Card className="py-0">
           <Table className="[&_td]:px-3 [&_td]:py-3.5 [&_th]:px-3 [&_th]:text-xs [&_th]:font-medium [&_th]:text-muted-foreground [&_tr>*:first-child]:pl-5 [&_tr>*:last-child]:pr-4">
@@ -91,7 +92,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
                 <TableRow key={r.id}>
                   <TableCell>
                     <span className="block font-medium">{r.name}</span>
-                    <span className="block text-xs text-muted-foreground">{r.plan ?? CATEGORY_LABEL[r.category]}</span>
+                    <span className="block text-xs text-muted-foreground">{[r.plan, r.category].filter(Boolean).join(" · ")}</span>
                   </TableCell>
                   <TableCell>{r.accountEmail ?? none}</TableCell>
                   <TableCell className="tabular-nums">{r.purchasedOn ? day(r.purchasedOn) : none}</TableCell>
