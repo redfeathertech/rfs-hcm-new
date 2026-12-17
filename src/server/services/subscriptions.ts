@@ -4,8 +4,10 @@ import { recordAudit } from "@/server/audit";
 import { AppError, NotFoundError } from "@/server/errors";
 import { assertPermission, can, type Actor } from "@/server/auth/session";
 import { addDays, parseDateOnly, todayInPKT, toDateOnlyString } from "@/lib/dates";
+import { addRows, addSheet, companyName, newWorkbook, toFile, type Column, type ReportFile } from "@/server/services/reports";
+import { formatDate } from "@/lib/format";
 import {
-  BILLING_CYCLES, looksLikeCardNumber, nextRenewal, REMIND_DAYS, SUBSCRIPTION_CATEGORIES, SUBSCRIPTION_CURRENCIES,
+  BILLING_CYCLES, CATEGORY_LABEL, CYCLE_LABEL, looksLikeCardNumber, nextRenewal, renewalText, REMIND_DAYS, SUBSCRIPTION_CATEGORIES, SUBSCRIPTION_CURRENCIES,
   type BillingCycle, type SubscriptionCategory, type SubscriptionCurrency,
 } from "@/core/subscriptions";
 
@@ -89,4 +91,38 @@ export async function deleteSubscription(actor: Actor, id: string) {
   const before = await find(id);
   await db.subscription.delete({ where: { id } });
   await recordAudit({ actor, action: "subscription.delete", entityType: "Subscription", entityId: id, before });
+}
+
+const DATE_FMT = "dd mmm yyyy";
+const BILLING_COLUMNS: Column[] = [
+  { header: "Service", key: "name", width: 18 },
+  { header: "Plan", key: "plan", width: 34 },
+  { header: "Type", key: "type", width: 16 },
+  { header: "Email", key: "email", width: 34 },
+  { header: "Website", key: "website", width: 24 },
+  { header: "Bought on", key: "purchasedOn", width: 13, numFmt: DATE_FMT },
+  { header: "Renews on", key: "renewsOn", width: 13, numFmt: DATE_FMT },
+  { header: "Remaining", key: "remaining", width: 18 },
+  { header: "Cycle", key: "cycle", width: 15 },
+  { header: "Cost", key: "cost", width: 12, numFmt: "#,##0.00" },
+  { header: "Currency", key: "currency", width: 10 },
+  { header: "Card", key: "card", width: 24 },
+];
+
+/** Billing as an Excel sheet: services in use (soonest renewal first), then the ones no longer used. */
+export async function subscriptionsWorkbook(actor: Actor): Promise<ReportFile> {
+  const [inUse, unused] = await Promise.all([listSubscriptions(actor), listSubscriptions(actor, true)]);
+  const today = toDateOnlyString(todayInPKT());
+  const date = (d: string | null) => (d ? parseDateOnly(d) : null);
+  const rows = [...inUse, ...unused].map((r) => ({
+    name: r.name, plan: r.plan ?? "", type: CATEGORY_LABEL[r.category], email: r.accountEmail ?? "", website: r.website ?? "",
+    purchasedOn: date(r.purchasedOn), renewsOn: date(r.renewsOn),
+    remaining: r.cancelled ? "No longer used" : r.renewsOn ? renewalText(r.renewsOn, today) : "",
+    cycle: CYCLE_LABEL[r.cycle], cost: r.cost, currency: r.currency,
+    card: [r.cardName, r.cardLast4 && `•••• ${r.cardLast4}`].filter(Boolean).join(" "),
+  }));
+  const wb = newWorkbook();
+  const ws = addSheet(wb, "Billing", { company: await companyName(), title: "Billing: subscriptions & renewals", period: `As of ${formatDate(parseDateOnly(today))}` }, BILLING_COLUMNS);
+  addRows(ws, BILLING_COLUMNS, rows);
+  return toFile(wb, `rfs-billing-${today}.xlsx`);
 }

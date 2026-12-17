@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { BellRing } from "lucide-react";
+import { BellRing, Download } from "lucide-react";
 import { can, requirePagePermission } from "@/server/auth/session";
 import { listSubscriptions } from "@/server/services/subscriptions";
 import { CATEGORY_LABEL, CYCLE_LABEL, matchesSearch, nextRenewal, renewalState, renewalText, type RenewalState } from "@/core/subscriptions";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { EmptyState, PageHeader } from "@/components/common";
@@ -42,7 +43,12 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
       <PageHeader
         title="Billing"
         description="Everything the company has bought: which email and card it is on, and when it has to be renewed."
-        actions={canManage && <AddSubscriptionButton />}
+        actions={
+          <>
+            <Button asChild variant="outline"><a href="/api/v1/reports/subscriptions"><Download className="size-4" /> Export (.xlsx)</a></Button>
+            {canManage && <AddSubscriptionButton />}
+          </>
+        }
       />
       {due.length > 0 && (
         <Alert className="mb-4 border-warning/50 bg-warning/10">
