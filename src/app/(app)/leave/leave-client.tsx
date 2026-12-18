@@ -16,7 +16,7 @@ type Option = { id: string; label: string };
 export function RequestLeaveDialog({
   types, employees, trigger,
 }: {
-  /** `ineligibleReason` set = the requesting employee cannot take this type (shown disabled); `permanentOnly` is marked in HR's list. */
+  /** `ineligibleReason` set = the requesting employee cannot take this type (shown disabled). */
   types: (Option & { remaining: number | null; isPaid: boolean; permanentOnly: boolean; ineligibleReason: string | null })[];
   employees?: Option[];
   trigger: string;
@@ -64,9 +64,7 @@ export function RequestLeaveDialog({
                     {t.label}{t.isPaid ? "" : " (unpaid)"}
                     {t.ineligibleReason
                       ? ` — ${t.ineligibleReason}`
-                      : employees
-                        ? (t.permanentOnly ? " — permanent employees only" : "")
-                        : t.remaining !== null ? ` — ${t.remaining} day(s) left` : ""}
+                      : !employees && t.remaining !== null ? ` — ${t.remaining} day(s) left` : ""}
                   </option>
                 ))}
               </NativeSelect>
