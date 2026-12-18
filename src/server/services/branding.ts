@@ -67,6 +67,21 @@ export async function readCompanyLogo(): Promise<{ data: Buffer; mime: string } 
 }
 
 /**
+ * sharp, by ESM import or else by require: the live server's node_modules has only sharp's CommonJS build
+ * (dist/*.cjs), so the import fails there and the WebP logo used to drop out of every payslip.
+ * createRequire is reached through process.getBuiltinModule: webpack rewrites a direct createRequire call into nothing.
+ */
+type Sharp = (typeof import("sharp"))["default"];
+async function loadSharp(): Promise<Sharp> {
+  try {
+    return (await import("sharp")).default;
+  } catch {
+    const { createRequire } = process.getBuiltinModule("node:module");
+    return createRequire(join(process.cwd(), "package.json"))("sharp") as Sharp;
+  }
+}
+
+/**
  * The logo as a data URI a PDF can embed (PNG or JPEG only). WebP / SVG logos are converted to PNG with sharp;
  * null when there is no logo or it cannot be converted.
  */
@@ -74,7 +89,7 @@ export async function pdfLogoDataUri(given?: { data: Buffer; mime: string } | nu
   const logo = given ?? (await readCompanyLogo());
   if (!logo) return null;
   try {
-    const sharp = (await import("sharp")).default;
+    const sharp = await loadSharp();
     // For white paper: flatten onto white, turn a light-grey tile behind the mark white, and crop empty margins.
     const { data, info } = await sharp(logo.data, { density: 300 }).resize({ width: 900, withoutEnlargement: true }).flatten({ background: "#ffffff" }).raw().toBuffer({ resolveWithObject: true });
     for (let i = 0; i < data.length; i += info.channels) {
