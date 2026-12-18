@@ -54,7 +54,7 @@ describe("payroll half days", () => {
 
 describe("half-day request approval check", () => {
   it("has its own reason", () => {
-    expect(waiverReasonText("HALF_DAY")).toBe("Half day (left early with permission)");
+    expect(waiverReasonText("HALF_DAY")).toBe("Half day");
   });
 
   it("approves a half day, or an early day with at least 4.5 hours worked", () => {

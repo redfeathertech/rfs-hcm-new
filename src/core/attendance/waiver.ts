@@ -14,7 +14,7 @@ import { HALF_DAY_MIN_MINUTES, shiftEndOffset, type DayResult, type ShiftRule } 
  */
 export const WAIVER_REASONS = [
   { key: "STAYED_LATE", text: "I came late and stayed late to cover my hours" },
-  { key: "HALF_DAY", text: "Half day (left early with permission)" },
+  { key: "HALF_DAY", text: "Half day" },
   { key: "WORK_FROM_HOME", text: "Work from home" },
   { key: "OTHER", text: "Other (write your own reason)" },
 ] as const;
