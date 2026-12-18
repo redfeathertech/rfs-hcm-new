@@ -1,6 +1,9 @@
 import "server-only";
-import { Document, Image, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
+import { Document, Font, Image, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
 import { rupeesInWords } from "@/core/payroll/amount-in-words";
+
+// Wrap whole words only: no "Gul-shan" style hyphen breaks.
+Font.registerHyphenationCallback((word) => [word]);
 
 // A4 payslip in the layout RFS used in FlowHCM. Built-in Helvetica keeps the PDF small and dependency-free.
 // One layout, two variants: "expected" (an estimate before payroll is approved) and "final" (approved / paid run).
@@ -37,9 +40,9 @@ const LINE = "#c9ced6";
 
 const s = StyleSheet.create({
   page: { paddingVertical: 32, paddingHorizontal: 34, fontSize: 9, fontFamily: "Helvetica", color: "#111827" },
-  header: { flexDirection: "row", alignItems: "flex-start", marginBottom: 14 },
+  header: { flexDirection: "row", alignItems: "center", marginBottom: 14 },
   headerSide: { width: "34%" },
-  headerCenter: { width: "32%", alignItems: "center", paddingTop: 6 },
+  headerCenter: { width: "32%", alignItems: "center" },
   metaRow: { flexDirection: "row", marginBottom: 3 },
   metaLabel: { fontFamily: "Helvetica-Bold" },
   blue: { color: BLUE },
@@ -86,7 +89,7 @@ function Meta({ label, value, blue }: { label: string; value: string; blue?: boo
   return (
     <View style={s.metaRow}>
       <Text style={s.metaLabel}>{label}: </Text>
-      <Text style={[{ flex: 1 }, blue ? s.blue : {}]}>{pdfText(value)}</Text>
+      <Text style={[{ flex: 1, textAlign: "left" }, blue ? s.blue : {}]}>{pdfText(value)}</Text>
     </View>
   );
 }
@@ -136,9 +139,9 @@ function PayslipPage({ d }: { d: PayslipData }) {
           <Text style={s.subtitle}>Month Of {d.period}</Text>
         </View>
         <View style={[s.headerSide, s.brand]}>
+          {/* The logo already carries the company name: the name is written out only when there is no logo. */}
           {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf Image has no alt */}
-          {d.company.logo ? <Image src={d.company.logo} style={{ width: 70, height: 42, objectFit: "contain" }} /> : null}
-          <Text style={s.company}>{pdfText(d.company.legalName)}</Text>
+          {d.company.logo ? <Image src={d.company.logo} style={{ width: 61, height: 40, objectFit: "contain", marginBottom: 8 }} /> : <Text style={s.company}>{pdfText(d.company.legalName)}</Text>}
         </View>
       </View>
 
