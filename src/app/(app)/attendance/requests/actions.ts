@@ -5,7 +5,7 @@ import { z } from "zod";
 import { requireActor } from "@/server/auth/session";
 import { formObject, runAction } from "@/server/action";
 import { bulkDecideLateWaivers, cancelLateWaiver, decideLateWaiver, requestLateWaiver, type BulkDecideResult } from "@/server/services/attendance-requests";
-import { MAX_WAIVER_NOTE, WAIVER_REASON_KEYS } from "@/core/attendance/waiver";
+import { MAX_WAIVER_NOTE, otherReasonError, WAIVER_REASON_KEYS } from "@/core/attendance/waiver";
 import type { ActionResult } from "@/server/errors";
 
 function refresh() {
@@ -17,7 +17,12 @@ function refresh() {
 const requestSchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a date."),
   reasonKey: z.enum(WAIVER_REASON_KEYS, { message: "Choose a reason." }),
+  reasonOther: z.string().trim().optional(),
   note: z.string().trim().max(MAX_WAIVER_NOTE, `Keep the note under ${MAX_WAIVER_NOTE} characters.`).optional(),
+}).superRefine((v, ctx) => {
+  if (v.reasonKey !== "OTHER") return;
+  const problem = otherReasonError(v.reasonOther ?? "");
+  if (problem) ctx.addIssue({ code: "custom", path: ["reasonOther"], message: problem });
 });
 
 export async function requestLateWaiverAction(_prev: ActionResult | null, fd: FormData): Promise<ActionResult> {

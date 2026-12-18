@@ -8,7 +8,7 @@ import { canAccessEmployee, scopedEmployeeWhere } from "@/server/auth/scope";
 import { FALLBACK_SHIFT, recomputeAttendance } from "@/server/services/attendance";
 import { isPayrollLockedFor } from "@/server/services/payroll-lock";
 import { addDaysIso, ruleForDate } from "@/core/attendance/engine";
-import { checkRequest, MAX_WAIVER_NOTE, MONTHLY_WAIVER_LIMIT, requiredShiftMinutes, waiverReasonText, waiverRequestsLeft } from "@/core/attendance/waiver";
+import { checkRequest, MAX_WAIVER_NOTE, MONTHLY_WAIVER_LIMIT, otherReasonError, requiredShiftMinutes, waiverReasonText, waiverRequestsLeft } from "@/core/attendance/waiver";
 import { parseDateOnly, todayInPKT, toDateOnlyString } from "@/lib/dates";
 import { attendanceStartOf } from "@/server/json-fields";
 
@@ -31,14 +31,20 @@ export async function waiverAllowance(employeeId: string, months: string[]): Pro
 
 // ───────────── Write ─────────────
 
-export async function requestLateWaiver(actor: Actor, input: { date: string; reasonKey: string; note?: string }) {
+export async function requestLateWaiver(actor: Actor, input: { date: string; reasonKey: string; reasonOther?: string; note?: string }) {
   assertPermission(actor, "attendance.request", "self");
   const employeeId = actor.employeeId;
   if (!employeeId) throw new AppError("Your account is not linked to an employee record.");
 
   const date = iso(parseDateOnly(input.date));
-  const reasonText = waiverReasonText(input.reasonKey);
-  if (!reasonText) throw new AppError("Choose a reason.");
+  const presetText = waiverReasonText(input.reasonKey);
+  if (!presetText) throw new AppError("Choose a reason.");
+  let reasonText = presetText;
+  if (input.reasonKey === "OTHER") {
+    const problem = otherReasonError(input.reasonOther ?? "");
+    if (problem) throw new AppError(problem);
+    reasonText = input.reasonOther!.trim().replace(/\s+/g, " ");
+  }
   const note = input.note?.trim() || null;
   if (note && note.length > MAX_WAIVER_NOTE) throw new AppError(`Keep the note under ${MAX_WAIVER_NOTE} characters.`);
   if (date > iso(todayInPKT())) throw new AppError("You can only ask about today or an earlier day.");

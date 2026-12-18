@@ -7,18 +7,36 @@
 import { formatHoursMinutes } from "./month-calendar";
 import { HALF_DAY_MIN_MINUTES, shiftEndOffset, type DayResult, type ShiftRule } from "./engine";
 
+/**
+ * Reasons an employee can pick. "Other" means the employee types their own short reason (see otherReasonError).
+ * Older keys (FULL_HOURS, MACHINE_ISSUE, PRIOR_PERMISSION) are no longer offered, but requests already made with
+ * them keep their stored text and their approval rules below.
+ */
 export const WAIVER_REASONS = [
-  { key: "FULL_HOURS", text: "I completed my full shift hours (9 hours)" },
   { key: "STAYED_LATE", text: "I came late and stayed late to cover my hours" },
-  { key: "MACHINE_ISSUE", text: "Forgot to punch / machine issue" },
-  { key: "PRIOR_PERMISSION", text: "Late with prior permission from my manager" },
   { key: "HALF_DAY", text: "Half day (left early with permission)" },
   { key: "WORK_FROM_HOME", text: "Work from home" },
+  { key: "OTHER", text: "Other (write your own reason)" },
 ] as const;
 export type WaiverReasonKey = (typeof WAIVER_REASONS)[number]["key"];
 export const WAIVER_REASON_KEYS = WAIVER_REASONS.map((r) => r.key) as [WaiverReasonKey, ...WaiverReasonKey[]];
 
 export const waiverReasonText = (key: string): string | null => WAIVER_REASONS.find((r) => r.key === key)?.text ?? null;
+
+/** The "Other" reason the employee types: a few words only. */
+export const OTHER_REASON_MAX_WORDS = 7;
+export const OTHER_REASON_MAX_CHARS = 80;
+
+export const countWords = (text: string): number => text.trim().split(/\s+/).filter(Boolean).length;
+
+/** What is wrong with a typed "Other" reason, or null when it is fine. */
+export function otherReasonError(text: string): string | null {
+  const t = text.trim();
+  if (!t) return "Write your reason.";
+  if (countWords(t) > OTHER_REASON_MAX_WORDS) return `Keep the reason to ${OTHER_REASON_MAX_WORDS} words or fewer.`;
+  if (t.length > OTHER_REASON_MAX_CHARS) return `Keep the reason under ${OTHER_REASON_MAX_CHARS} characters.`;
+  return null;
+}
 
 /** Requests per employee per calendar month (by the request's date), pending + approved. */
 export const MONTHLY_WAIVER_LIMIT = 5;
@@ -79,7 +97,7 @@ export function checkHalfDay(day: { status: string; workedMinutes: number | null
  * Reasons the approver vouches for: no hours check, and once approved the day carries no deduction
  * (counted as Present; for a half day the half-day deduction is waived).
  */
-export const TRUSTED_REASONS: readonly string[] = ["MACHINE_ISSUE", "PRIOR_PERMISSION", "HALF_DAY", "WORK_FROM_HOME"];
+export const TRUSTED_REASONS: readonly string[] = ["MACHINE_ISSUE", "PRIOR_PERMISSION", "HALF_DAY", "WORK_FROM_HOME", "OTHER"];
 
 /** The approval check: trusted reasons always pass (the approver decides); the others need the full shift hours. */
 export function checkRequest(reasonKey: string, day: { status: string; workedMinutes: number | null } | null, requiredMinutes: number): WaiverCheck {

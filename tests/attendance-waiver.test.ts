@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { computeDay, instantAt } from "@/core/attendance/engine";
-import { applyLateWaiver, checkWaiverHours, MONTHLY_WAIVER_LIMIT, requiredShiftMinutes, waiverReasonText, waiverRequestsLeft } from "@/core/attendance/waiver";
+import { applyLateWaiver, checkWaiverHours, MONTHLY_WAIVER_LIMIT, requiredShiftMinutes, waiverReasonText, waiverRequestsLeft, otherReasonError, countWords } from "@/core/attendance/waiver";
 
 const SHIFT = { startMinute: 14 * 60, endMinute: 23 * 60, graceMinutes: 15 }; // 2 PM – 11 PM
 
@@ -69,7 +69,16 @@ describe("late waiver in recalculation", () => {
   });
 
   it("knows the reason texts", () => {
-    expect(waiverReasonText("MACHINE_ISSUE")).toBe("Forgot to punch / machine issue");
+    expect(waiverReasonText("WORK_FROM_HOME")).toBe("Work from home");
+    expect(waiverReasonText("MACHINE_ISSUE")).toBeNull(); // no longer offered
     expect(waiverReasonText("nope")).toBeNull();
+  });
+
+  it("checks a typed Other reason: up to 7 words", () => {
+    expect(otherReasonError("Doctor appointment in the morning")).toBeNull();
+    expect(otherReasonError("one two three four five six seven")).toBeNull();
+    expect(otherReasonError("one two three four five six seven eight")).toMatch(/7 words/);
+    expect(otherReasonError("   ")).toMatch(/Write your reason/);
+    expect(countWords("  a   b c ")).toBe(3);
   });
 });

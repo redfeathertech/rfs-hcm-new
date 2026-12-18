@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Field, FieldError, FormMessage, NativeSelect, SubmitButton } from "@/components/form";
-import { MAX_WAIVER_NOTE, MONTHLY_WAIVER_LIMIT, WAIVER_REASONS } from "@/core/attendance/waiver";
+import { countWords, MAX_WAIVER_NOTE, MONTHLY_WAIVER_LIMIT, OTHER_REASON_MAX_CHARS, OTHER_REASON_MAX_WORDS, WAIVER_REASONS } from "@/core/attendance/waiver";
 import { bulkDecideAction, cancelLateWaiverAction, decideLateWaiverAction, requestLateWaiverAction } from "./actions";
 
 /** `left`: requests still available per open month ("YYYY-MM"). `min`/`max`: the dates that can be chosen. */
@@ -18,6 +18,9 @@ export function RequestWaiverDialog({ left, min, max, defaultOpen }: { left: Rec
   const [open, setOpen] = useState(!!defaultOpen);
   const [date, setDate] = useState(max);
   const [note, setNote] = useState("");
+  const [reasonKey, setReasonKey] = useState<string>(WAIVER_REASONS[0].key);
+  const [reasonOther, setReasonOther] = useState("");
+  const otherWords = countWords(reasonOther);
   const [state, action] = useActionState(requestLateWaiverAction, null);
   const fe = state && !state.ok ? state.fieldErrors : undefined;
   const monthLeft = left[date.slice(0, 7)];
@@ -26,6 +29,8 @@ export function RequestWaiverDialog({ left, min, max, defaultOpen }: { left: Rec
       toast.success(state.message);
       setOpen(false);
       setNote("");
+      setReasonKey(WAIVER_REASONS[0].key);
+      setReasonOther("");
     }
   }, [state]);
 
@@ -36,7 +41,7 @@ export function RequestWaiverDialog({ left, min, max, defaultOpen }: { left: Rec
         <DialogHeader>
           <DialogTitle>Attendance request</DialogTitle>
           <DialogDescription>
-            “Full shift hours” and “Stayed late” are approved only if you worked your full shift that day. “Forgot to punch”, “Prior permission” and “Half day” are up to your approver — once approved, that day has no deduction.
+            “Stayed late” is approved only if you worked your full shift that day. “Half day”, “Work from home” and “Other” are up to your approver — once approved, that day has no deduction.
           </DialogDescription>
         </DialogHeader>
         {Object.keys(left).length === 0 ? (
@@ -49,10 +54,18 @@ export function RequestWaiverDialog({ left, min, max, defaultOpen }: { left: Rec
               hint={monthLeft !== undefined ? `${monthLeft} of ${MONTHLY_WAIVER_LIMIT} left this month` : "This month's payroll is closed."}
             />
             <Field label="Reason" name="reasonKey" errors={fe?.reasonKey} required>
-              <NativeSelect id="f-reasonKey" name="reasonKey" defaultValue={WAIVER_REASONS[0].key}>
+              <NativeSelect id="f-reasonKey" name="reasonKey" value={reasonKey} onChange={(e) => setReasonKey(e.target.value)}>
                 {WAIVER_REASONS.map((r) => <option key={r.key} value={r.key}>{r.text}</option>)}
               </NativeSelect>
             </Field>
+            {reasonKey === "OTHER" && (
+              <Field
+                label="Your reason" name="reasonOther" required autoFocus maxLength={OTHER_REASON_MAX_CHARS}
+                value={reasonOther} onChange={(e) => setReasonOther(e.target.value)} errors={fe?.reasonOther}
+                placeholder="e.g. Doctor appointment in the morning"
+                hint={`${otherWords}/${OTHER_REASON_MAX_WORDS} words${otherWords > OTHER_REASON_MAX_WORDS ? " — too long" : ""}`}
+              />
+            )}
             <div className="grid gap-1.5">
               <Label htmlFor="f-note">Note (optional)</Label>
               <Textarea id="f-note" name="note" rows={3} maxLength={MAX_WAIVER_NOTE} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Anything your manager should know" />
